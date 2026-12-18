@@ -156,7 +156,7 @@ public final class HudPanels {
   for(HudFx.Pop pop:fx.pops(nanos)){
    if(!pop.goal().equals(goal.id))continue;
    float t=(nanos-pop.bornNanos())/(float)HudFx.POP_NANOS;int width=font.width(pop.text());
-   g.text(font,pop.text(),W-10-width,top+22-(int)(18*HudFx.easeOut(t)),HudFx.alpha(pop.color(),1-t*t),true);
+   g.text(font,pop.text(),W-10-width,top+22-(int)(9*HudFx.easeOut(t)),HudFx.alpha(pop.color(),1-t*t),true);
   }
   return top+70;
  }
