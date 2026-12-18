@@ -8,6 +8,9 @@
 - Profile changes are detected from Hypixel's own profile line only; ordinary chat containing the word "profile" can no longer clear counts.
 - Performance: goal progress is recomputed only when stock changed instead of four times per second.
 - One-time chat hint explaining how to enable Sack Notifications when none have been seen.
+- Removed the Material Display / Gemstone Display pickers and **Reset branches**. Every row now carries an automatic grind line in the unit worth collecting (`Grind: 4x Ench. Diamond Block`), with stack counts and a remainder in the next smaller unit.
+- HUD and recipe page show plain `18 / 20` instead of `Known 18.00 / 20`; finished rows say `Done`.
+- Recipe page shows four materials per page; **Recipe tree** is now **Show all parts** / **Simple list**.
 
 ## 0.4.1
 

@@ -40,6 +40,9 @@ public final class RecipeHunter implements ClientModInitializer {
 public final Celebration celebration=new Celebration();
     public final Map<String,Planner.Plan> hudPlans=new HashMap<>();
     public final Map<String,List<MaterialProgress.Row>> hudProgress=new HashMap<>();
+    /** Goal id -> material id -> what is still to grind, worded once per refresh, never per frame. */
+    public final Map<String,Map<String,String>> hudGrind=new HashMap<>();
+    public String grind(Book.Goal goal,String id,double remaining){return GrindUnits.text(catalog,id,remaining,goal.choices);}
     public RecipeProgress.Node tree(Book.Goal goal){
         RecipeProgress.Node cached=progressTrees.get(goal.id);if(cached!=null&&book.find(goal.id)==goal)return cached;
         return new RecipeProgress(catalog).evaluate(goal,stock(goal),CraftDiary.mergeReservations(book.diary,menus.forge),CraftDiary.pending(menus.forge));
@@ -73,7 +76,7 @@ public final Celebration celebration=new Celebration();
     void ensureAccount(){
         String id=mc.getUser().getProfileId().toString();if(id.equals(account))return;account=id;
         bookPath=FabricLoader.getInstance().getConfigDir().resolve("recipehunter").resolve(id+".json");
-        try{book=Book.read(bookPath);writable=true;for(Book.Goal g:book.goals)g.owned.clear();}catch(IOException e){book=new Book();writable=false;say("Book could not be loaded; original file preserved. "+e.getMessage());}
+        try{book=Book.read(bookPath);writable=true;for(Book.Goal g:book.goals){g.owned.clear();g.materialDisplay="Compact";g.gemDisplay="Auto";}}catch(IOException e){book=new Book();writable=false;say("Book could not be loaded; original file preserved. "+e.getMessage());}
         storagePath=bookPath.resolveSibling(id+"-storage.json");
         MenuTracker.Saved saved=MenuTracker.read(storagePath);
         storageProfile=menus.restore(saved,id)&&saved.profile!=null?saved.profile:"";
@@ -191,6 +194,8 @@ public final Celebration celebration=new Celebration();
                     var fresh=LiveProgress.refresh(catalog,book,pool,menus.forge);
                     progressTrees.putAll(fresh.trees());hudProgress.putAll(fresh.rows());
                     for(Book.Goal goal:book.goals)hudPlans.put(goal.id,plan(goal));
+                    hudGrind.clear();
+                    for(Book.Goal goal:book.goals){Map<String,String> lines=new HashMap<>();for(var row:fresh.rows().getOrDefault(goal.id,List.of()))if(!row.done())lines.put(row.id(),grind(goal,row.id(),row.remaining()));hudGrind.put(goal.id,lines);}
                 }catch(RuntimeException e){error="Progress unavailable: "+e.getMessage();}
                 refresh.done(pool,menus.revision,ticks);
             }

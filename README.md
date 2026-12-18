@@ -12,7 +12,7 @@ Install Fabric Loader 0.20+ and Fabric API for Minecraft 26.2. Put the release J
 
 - `/rh` opens **All Recipes**. Search, choose a recipe, set its quantity and select **Save as Goal**.
 - `/rh book` shows saved goals with Hide/Show, Remove and ordering controls. Internal navigation is immediate; ESC closes the book.
-- Material Display offers Compact, Enchanted and Enchanted Block where supported. Gemstone Display offers the recorded gemstone tiers. Display changes preserve progress and non-gemstone requirements.
+- Each material row says what is still to grind in the unit directly below it, e.g. `Grind: 4x Ench. Diamond Block` for two missing Refined Diamonds, with a stack count from 64 up and any remainder in the next smaller unit. Gemstones are worded in the tier being worked toward (a Perfect gem as Flawless, a Flawless as Fine). There are no unit pickers; saved goals from older versions are switched to this automatically. **Show all parts** lists every sub-recipe; **Simple list** returns to the short view.
 - Use `-`, `+`, an exact quantity or **Reset x1**. Expanding a material shows its ingredient chain.
 - Hide completed filters observed finished items and recorded craft history. Owned only uses finished items, never ingredient readiness.
 - Saving a recipe starts an additional craft: an older copy of its final item does not fill the new goal. Existing usable ingredients still count.

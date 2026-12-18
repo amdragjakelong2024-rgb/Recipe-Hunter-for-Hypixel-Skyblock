@@ -21,13 +21,14 @@ public final class HudPanels {
   else for(int i=page*PER_PAGE;i<Math.min(page*PER_PAGE+PER_PAGE,rows.size());i++){
    var row=rows.get(i);int top=25+(i-page*PER_PAGE)*36;g.item(Icons.stack(app,row.id()),5,top);
    g.text(app.mc.font,app.trim(app.catalog.item(row.id()).name,HudLayout.WIDTH-31),26,top,row.done()?0xff396920:Theme.INK,false);
-   String extra=(row.equivalent()>row.have()?"Eq. ":"Known ")+String.format(Locale.US,"%,.2f / %,d",row.equivalent(),row.total());
+   String extra=GrindUnits.amount(row.equivalent())+String.format(Locale.US," / %,d",row.total());
    if(row.inForge()>0)extra=String.format(Locale.US,"%,.0f + %,.0f in Forge / %,d",row.equivalent(),row.inForge(),row.total());
    else if(row.reserved()>0)extra+=" | "+(row.forge()>0?"Forge: ":"Planned: ")+String.format(Locale.US,"%.0f",row.reserved());
 
    g.text(app.mc.font,app.trim(extra,HudLayout.WIDTH-93),26,top+11,Theme.MUTED,false);
    g.text(app.mc.font,row.percent(),HudLayout.WIDTH-64,top+11,row.done()?0xff396920:Theme.INK,false);
-   g.text(app.mc.font,app.trim(row.needed(),HudLayout.WIDTH-34),26,top+22,Theme.MUTED,false);
+   String grind=app.hudGrind.getOrDefault(goal.id,Map.of()).getOrDefault(row.id(),"");
+   g.text(app.mc.font,app.trim(row.done()?"Done":grind.isEmpty()?row.needed():"Grind: "+grind,HudLayout.WIDTH-34),26,top+22,row.done()?0xff396920:Theme.MUTED,false);
    g.fill(26,top+32,HudLayout.WIDTH-8,top+34,0xffb5a477);if(row.inForge()>0)g.fill(26,top+32,26+(int)((HudLayout.WIDTH-34)*row.forgeFraction()),top+34,0xffd69d3a);g.fill(26,top+32,26+(int)((HudLayout.WIDTH-34)*row.fraction()),top+34,0xff72a32b);
   }
   int footer=HudLayout.HEIGHT-21;long forging=forging(app.progressTrees.get(goal.id));if(forging>0)g.text(app.mc.font,"Forge: "+forging,38,footer+5,Theme.INK,false);

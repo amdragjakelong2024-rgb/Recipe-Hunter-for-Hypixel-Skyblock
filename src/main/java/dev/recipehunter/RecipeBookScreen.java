@@ -17,6 +17,8 @@ public final class RecipeBookScreen extends Screen {
  private record Entry(Book.Goal goal,int x,int y,int width){}
  private final List<int[]> cards=new ArrayList<>();private final List<MaterialView> materialViews=new ArrayList<>();
  private record MaterialView(int index,int y){}
+ /** Material rows per page on the recipe page. */
+ private static final int ROWS=4;
  private record ItemIcon(String id,int x,int y,long count){ItemIcon(String id,int x,int y){this(id,x,y,0);}}
  public RecipeBookScreen(RecipeHunter app,boolean all,String query,String selected){super(Component.literal(all?"All Recipes":"Recipe Book"));this.app=app;this.all=all;this.query=query;this.selected=selected;}
  @Override public void extractBackground(GuiGraphicsExtractor g,int mx,int my,float dt){}
@@ -91,17 +93,16 @@ public final class RecipeBookScreen extends Screen {
   button("Back",R+259,63,47,()->{selected="";emptyDetail=true;materialPage=0;rebuildWidgets();});
   RecipeProgress engine=new RecipeProgress(app.catalog);RecipeProgress.Node tree=app.tree(goal);
   text("Required Materials",R,94,COL,Theme.INK);
-  List<RecipeProgress.Node> materials;if(treeMode){materials=new ArrayList<>();for(var child:tree.children)treeRows(child,goal,materials);}else materials=engine.displayed(tree,goal);int pages=Math.max(1,(materials.size()+2)/3);materialPage=Math.clamp(materialPage,0,pages-1);
-  for(int i=materialPage*3;i<Math.min(materials.size(),materialPage*3+3);i++){
-   var node=materials.get(i);int y=112+(i-materialPage*3)*44;icons.add(new ItemIcon(node.id,R,y));
+  List<RecipeProgress.Node> materials;if(treeMode){materials=new ArrayList<>();for(var child:tree.children)treeRows(child,goal,materials);}else materials=engine.displayed(tree,goal);int pages=Math.max(1,(materials.size()+ROWS-1)/ROWS);materialPage=Math.clamp(materialPage,0,pages-1);
+  for(int i=materialPage*ROWS;i<Math.min(materials.size(),materialPage*ROWS+ROWS);i++){
+   var node=materials.get(i);int y=112+(i-materialPage*ROWS)*44;icons.add(new ItemIcon(node.id,R,y));
    control((node.children.isEmpty()?"":goal.expanded.contains(node.id)?"- ":"+ ")+app.trim(app.catalog.item(node.id).name,COL-39),R+24,y,COL-24,17,true,()->{if(!goal.expanded.remove(node.id))goal.expanded.add(node.id);treeMode=true;app.persist();flip();});
    materialViews.add(new MaterialView(i,y));
   }
-  button("<",R,247,24,()->materialPage(-1,pages)).active=materialPage>0;button(">",R+28,247,24,()->materialPage(1,pages)).active=materialPage+1<pages;
-  button(treeMode?"Materials":"Recipe tree",R+60,247,104,()->{treeMode=!treeMode;materialPage=0;flip();});
-  button("Reset branches",R+172,247,134,()->{goal.expanded.clear();app.persist();flip();});
-  selector("Material Display",new ArrayList<>(engine.materialOptions(tree)),goal.materialDisplay,R,274,value->{goal.materialDisplay=value;app.persist();rebuildWidgets();});
-  selector("Gemstone Display",new ArrayList<>(engine.gemOptions(tree)),goal.gemDisplay,R,306,value->{goal.gemDisplay=value;app.persist();rebuildWidgets();});
+  // No unit pickers: GrindUnits words every row in the unit worth grinding.
+  button("<",R,294,24,()->materialPage(-1,pages)).active=materialPage>0;button(">",R+28,294,24,()->materialPage(1,pages)).active=materialPage+1<pages;
+  text("Page "+(materialPage+1)+" / "+pages,R+60,301,70,Theme.MUTED);
+  button(treeMode?"Simple list":"Show all parts",R+172,294,134,()->{treeMode=!treeMode;if(!treeMode)goal.expanded.clear();materialPage=0;app.persist();flip();});
   if(!item.routes.isEmpty()){
    Catalog.Route route=item.routes.get(Math.floorMod(goal.choices.getOrDefault(item.id,0),item.routes.size()));
    if(!route.slots.isEmpty())for(int i=0;i<route.slots.size()&&i<9;i++){int sx=R+i%3*19,sy=340+i/3*18;gridCells.add(new int[]{sx,sy});var slot=route.slots.get(i);if(slot!=null)icons.add(new ItemIcon(slot.id,sx,sy,slot.count));}
@@ -149,10 +150,11 @@ public final class RecipeBookScreen extends Screen {
    for(var view:materialViews)if(view.index<nodes.size()){
     var node=nodes.get(view.index);int y=view.y;
     g.fill(R,y,R+20,y+30,0x33795a30);
-    g.text(font,app.trim((node.equivalent>node.physical?"Eq. ":"Known ")+number(node.equivalent)+" / "+Catalog.qty(node.total),COL-126),R+24,y+20,Theme.MUTED,false);
+    g.text(font,app.trim(GrindUnits.amount(node.equivalent)+" / "+Catalog.qty(node.total),COL-126),R+24,y+20,Theme.MUTED,false);
     g.fill(R+COL-98,y+21,R+COL-31,y+27,0xffaa9a7e);if(node.inForge>0&&node.total>0)g.fill(R+COL-98,y+21,R+COL-98+(int)(67*node.row().forgeFraction()),y+27,0xffd69d3a);g.fill(R+COL-98,y+21,R+COL-98+(int)(67*node.fraction()),y+27,0xff4b9a24);g.text(font,node.row().percent(),R+COL-28,y+20,0xff35681c,false);
     String parent=node.parent.isEmpty()?selected:node.parent;
-    String detail=node.row().needed()+(node.reserved>0?" | "+(node.forge>0?"Forge: ":"Planned: ")+number(node.reserved):"");
+    boolean complete=node.row().done();String grind=complete?"":app.grind(goal,node.id,node.row().remaining());
+    String detail=(complete?"Done":grind.isEmpty()?node.row().needed():"Grind: "+grind)+(node.reserved>0?" | "+(node.forge>0?"Forge: ":"Planned: ")+number(node.reserved):"");
     g.text(font,app.trim(detail,COL-24),R+24,y+32,Theme.MUTED,false);
    }
   }

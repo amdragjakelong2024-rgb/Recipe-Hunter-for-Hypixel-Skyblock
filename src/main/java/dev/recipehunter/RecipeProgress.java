@@ -127,7 +127,8 @@ public final class RecipeProgress {
  private void collect(Node node,Book.Goal goal,List<Node> result,boolean root){
   boolean gem=node.id.matches("(?:ROUGH|FLAWED|FINE|FLAWLESS|PERFECT)_[A-Z_]+_GEM");
   boolean stop=node.children.isEmpty();
-  if(gem)stop|=node.id.startsWith(goal.gemDisplay.toUpperCase(Locale.ROOT)+"_");
+  // "Auto": the gemstone the recipe asks for is the row; GrindUnits words it in the tier being worked on.
+  if(gem)stop|="Auto".equals(goal.gemDisplay)||node.id.startsWith(goal.gemDisplay.toUpperCase(Locale.ROOT)+"_");
   else if("Enchanted".equals(goal.materialDisplay))stop|=node.id.startsWith("ENCHANTED_")&&!node.id.endsWith("_BLOCK");
   else if("Enchanted Block".equals(goal.materialDisplay))stop|=node.id.startsWith("ENCHANTED_");
   else stop|=!root&&(node.id.startsWith("ENCHANTED_")||node.id.startsWith("REFINED_")||catalog.item(node.id).routes.stream().anyMatch(r->"forge".equals(r.type)));
