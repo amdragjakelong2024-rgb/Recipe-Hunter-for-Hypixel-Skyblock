@@ -22,13 +22,9 @@ public final class Locations {
  private static final Map<String,Place> BY_GEM=new LinkedHashMap<>();
  static{
   BY_BASE.put("COBBLESTONE",place("Your island","your island","private island"));
-  BY_BASE.put("COAL",place("Gold Mine or Gunpowder Mines","gold mine","coal mine","gunpowder mines"));
-  BY_BASE.put("IRON",place("Gold Mine or Gunpowder Mines","gold mine","gunpowder mines"));
-  BY_BASE.put("GOLD",place("Gold Mine or Gunpowder Mines","gold mine","gunpowder mines"));
-  BY_BASE.put("LAPIS",place("Deep Caverns - Lapis Quarry","lapis quarry"));
-  BY_BASE.put("REDSTONE",place("Deep Caverns - Pigmen's Den","pigmen's den","pigman's den"));
-  BY_BASE.put("EMERALD",place("Deep Caverns - Slimehill","slimehill"));
-  BY_BASE.put("DIAMOND",place("Deep Caverns - Diamond Reserve","diamond reserve","obsidian sanctuary"));
+  // Pure Ore blocks in the Royal Mines drop five items each, against one from ordinary ore in the Deep Caverns.
+  Place royal=place("Dwarven Mines - Royal Mines","royal mines");
+  for(String ore:List.of("COAL","IRON","GOLD","LAPIS","REDSTONE","EMERALD","DIAMOND"))BY_BASE.put(ore,royal);
   BY_BASE.put("OBSIDIAN",place("Deep Caverns - Obsidian Sanctuary","obsidian sanctuary"));
   BY_BASE.put("MITHRIL",DWARVEN);BY_BASE.put("TITANIUM",DWARVEN);
   BY_BASE.put("HARD_STONE",HOLLOWS);

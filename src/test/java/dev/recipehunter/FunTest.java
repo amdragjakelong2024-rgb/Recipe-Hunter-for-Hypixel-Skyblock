@@ -79,17 +79,17 @@ final class FunTest {
 
   // --- Location hints ---
   Map<String,Integer> none=Map.of();
-  same(Locations.forItem(c,"REFINED_DIAMOND",none).name(),"Deep Caverns - Diamond Reserve","refined diamond points at diamonds");
-  same(Locations.forItem(c,"ENCHANTED_DIAMOND_BLOCK",none).name(),"Deep Caverns - Diamond Reserve","enchanted block");
+  same(Locations.forItem(c,"REFINED_DIAMOND",none).name(),"Dwarven Mines - Royal Mines","refined diamond points at diamonds");
+  same(Locations.forItem(c,"ENCHANTED_DIAMOND_BLOCK",none).name(),"Dwarven Mines - Royal Mines","enchanted block");
   same(Locations.forItem(c,"REFINED_TITANIUM",none).name(),"Dwarven Mines","titanium");
-  same(Locations.forItem(c,"ENCHANTED_IRON_BLOCK",none).name(),"Gold Mine or Gunpowder Mines","iron");
+  same(Locations.forItem(c,"ENCHANTED_IRON_BLOCK",none).name(),"Dwarven Mines - Royal Mines","iron");
   same(Locations.forItem(c,"PERFECT_JADE_GEM",none).name(),"Crystal Hollows - Mithril Deposits","gemstone tier does not matter");
   same(Locations.forItem(c,"FINE_RUBY_GEM",none).name(),"Crystal Hollows","ruby");
   PlannerTest.check(Locations.forItem(c,"PLASMA",none)==null,"no hint when the mod has nothing honest to say");
   PlannerTest.check(Locations.forItem(c,"MITHRIL_PLATE",none)==null,"multi-ingredient items get no single place");
   PlannerTest.check(Locations.forItem(c,null,none)==null,"null is safe");
   var diamonds=Locations.forItem(c,"REFINED_DIAMOND",none);
-  PlannerTest.check(diamonds.here("skyblock\n \u23e3 diamond reserve\n"),"recognises being there");
+  PlannerTest.check(diamonds.here("skyblock\n \u23e3 royal mines\n"),"recognises being there");
   PlannerTest.check(!diamonds.here("skyblock\n \u23e3 village\n")&&!diamonds.here("")&&!diamonds.here(null),"and not being there");
 
   // --- HUD content ---
@@ -98,15 +98,15 @@ final class FunTest {
   hud.update(x555.id,first,h);
   var second=hudEngine.displayed(hudEngine.evaluate(x555,Map.of("TITANIUM_DRILL_2",1L,"REFINED_TITANIUM",16L,"REFINED_DIAMOND",18L),Map.of(),Map.of()),x555).stream().map(RecipeProgress.Node::row).toList();
   hud.update(x555.id,second,h+=30_000);
-  HudView view=HudView.build(c,x555,second,hud,"skyblock\n diamond reserve",h,true);
+  HudView view=HudView.build(c,x555,second,hud,"skyblock\n royal mines",h,true);
   same(view.focus().id(),"REFINED_DIAMOND","the HUD focuses the material just collected");
   same(view.focus().detail(),"Grind: 4x Ench. Diamond Block","focus says what to grind");
   PlannerTest.check(view.focus().pace().contains("/h")&&view.focus().pace().contains("left"),"focus shows pace and time left (got "+view.focus().pace()+")");
   same(view.done(),2,"finished materials collapse into a count");same(view.doneText(),"2 done","done wording");
   same(view.others().stream().map(HudView.Line::id).toList(),List.of("ENCHANTED_IRON_BLOCK","PLASMA","MITHRIL_PLATE"),"open materials are listed, the focused one is not repeated");
   same(view.others().getFirst().count(),"0 / 2","other rows show a plain count");
-  same(view.placeText(),"\u00bb Here: Deep Caverns - Diamond Reserve","location line when already there");
-  same(HudView.build(c,x555,second,hud,"skyblock\n village",h,true).placeText(),"\u00bb Go to: Deep Caverns - Diamond Reserve","location line when elsewhere");
+  same(view.placeText(),"\u00bb Here: Dwarven Mines - Royal Mines","location line when already there");
+  same(HudView.build(c,x555,second,hud,"skyblock\n village",h,true).placeText(),"\u00bb Go to: Dwarven Mines - Royal Mines","location line when elsewhere");
   same(HudView.build(c,x555,second,hud,"",h,false).placeText(),"","location hints can be switched off");
   PlannerTest.check(Math.abs(view.overall()-MaterialProgress.overall(second))<1e-9&&view.overall()>0.4,"overall progress is the row average");
   var finished=hudEngine.displayed(hudEngine.evaluate(x555,Map.of("TITANIUM_DRILL_2",1L,"REFINED_TITANIUM",16L,"REFINED_DIAMOND",20L,"ENCHANTED_IRON_BLOCK",2L,"PLASMA",20L,"MITHRIL_PLATE",10L),Map.of(),Map.of()),x555).stream().map(RecipeProgress.Node::row).toList();
