@@ -53,16 +53,39 @@ final class GrindUnitsTest {
   // End to end with the owner's goal: X555 with 18 of 20 Refined Diamond in storage.
   PlannerTest.check(c.item("TITANIUM_DRILL_3").name.contains("X555"),"fixture is the DR-X555");
   Book.Goal drill=new Book.Goal("TITANIUM_DRILL_3");
-  PlannerTest.check(drill.gemDisplay.equals("Auto")&&drill.materialDisplay.equals("Compact"),"new goals need no display choice");
+  PlannerTest.check(drill.gemDisplay.equals("Auto")&&drill.materialDisplay.equals("Auto"),"new goals need no display choice");
   RecipeProgress engine=new RecipeProgress(c);
-  var rows=engine.displayed(engine.evaluate(drill,Map.of("REFINED_DIAMOND",18L),Map.of(),Map.of()),drill);
+  // The owner's situation: an X455 in hand and 18 Refined Diamond. The recipe asks for 20, but each of
+  // the 10 Mithril Plates needs a Golden Plate, and each Golden Plate needs one more: 30 in total.
+  Map<String,Long> owned=Map.of("TITANIUM_DRILL_2",1L,"REFINED_DIAMOND",18L);
+  var rows=engine.displayed(engine.evaluate(drill,owned,Map.of(),Map.of()),drill);
   var refined=rows.stream().filter(n->n.id.equals("REFINED_DIAMOND")).findFirst().orElseThrow().row();
-  same(GrindUnits.amount(refined.equivalent())+" / "+refined.total(),"18 / 20","progress is a plain count");
-  same(GrindUnits.text(c,refined.id(),refined.remaining(),drill.choices),"4x Ench. Diamond Block","X555 says how many blocks are left");
-  rows=engine.displayed(engine.evaluate(drill,Map.of("REFINED_DIAMOND",18L,"ENCHANTED_DIAMOND_BLOCK",1L,"ENCHANTED_DIAMOND",40L),Map.of(),Map.of()),drill);
+  same(GrindUnits.amount(refined.equivalent())+" / "+refined.total(),"18 / 30","Refined Diamond inside Golden Plates is counted");
+  same(MaterialProgress.describe(c,refined,drill.choices),"Grind: 24x Ench. Diamond Block","and worded in blocks");
+  Map<String,Long> totals=new TreeMap<>();for(var n:rows)totals.put(n.id,n.total);
+  same(totals.get("ENCHANTED_IRON_BLOCK"),12L,"2 direct + 1 per Mithril Plate");
+  same(totals.get("REFINED_TITANIUM"),26L,"16 direct + 1 per Mithril Plate");
+  same(totals.get("REFINED_MITHRIL"),50L,"5 per Mithril Plate");
+  same(totals.get("ENCHANTED_GOLD_BLOCK"),20L,"2 per Golden Plate");
+  same(totals.get("GLACITE_JEWEL"),50L,"5 per Golden Plate");
+  same(totals.get("PLASMA"),20L,"direct only");
+  PlannerTest.check(!totals.containsKey("MITHRIL_PLATE")&&!totals.containsKey("GOLDEN_PLATE"),"multi-ingredient parts are opened up, not listed as something to grind");
+  // Plates already made cover their share again.
+  var withPlates=engine.displayed(engine.evaluate(drill,Map.of("TITANIUM_DRILL_2",1L,"REFINED_DIAMOND",18L,"MITHRIL_PLATE",4L,"GOLDEN_PLATE",1L),Map.of(),Map.of()),drill);
+  same(withPlates.stream().filter(n->n.id.equals("REFINED_DIAMOND")).findFirst().orElseThrow().total,25L,"4 Mithril Plates and 1 loose Golden Plate remove 5 Refined Diamond");
+  // Without the X455 its own recipe is part of the job too.
+  var fromScratch=engine.displayed(engine.evaluate(drill,Map.of("REFINED_DIAMOND",18L),Map.of(),Map.of()),drill);
+  PlannerTest.check(fromScratch.stream().filter(n->n.id.equals("REFINED_DIAMOND")).findFirst().orElseThrow().total>30,"a missing X455 adds its materials");
+  rows=engine.displayed(engine.evaluate(drill,Map.of("TITANIUM_DRILL_2",1L,"REFINED_DIAMOND",18L,"ENCHANTED_DIAMOND_BLOCK",1L,"ENCHANTED_DIAMOND",40L),Map.of(),Map.of()),drill);
   refined=rows.stream().filter(n->n.id.equals("REFINED_DIAMOND")).findFirst().orElseThrow().row();
-  same(GrindUnits.text(c,refined.id(),refined.remaining(),drill.choices),"2x Ench. Diamond Block + 120x Ench. Diamond","blocks and enchanted already owned are subtracted");
-  StringBuilder view=new StringBuilder();for(var n:engine.displayed(engine.evaluate(drill,Map.of("REFINED_DIAMOND",18L),Map.of(),Map.of()),drill)){var r=n.row();view.append("\n   ").append(c.item(r.id()).name).append("  ").append(GrindUnits.amount(r.equivalent())).append(" / ").append(r.total()).append("  -> ").append(r.done()?"Done":GrindUnits.text(c,r.id(),r.remaining(),drill.choices).isEmpty()?r.needed():"Grind: "+GrindUnits.text(c,r.id(),r.remaining(),drill.choices));}
+  same(MaterialProgress.describe(c,refined,drill.choices),"Grind: 22x Ench. Diamond Block + 120x Ench. Diamond","blocks and enchanted already owned are subtracted");
+  // Forge wording: what is in the Forge is named, never "Need 0 | 2 in Forge".
+  same(MaterialProgress.describe(c,new MaterialProgress.Row("REFINED_DIAMOND",18,20,0,2,false,18,"",2,2),drill.choices),"In Forge: 2x Refined Diamond","everything left is in the Forge");
+  same(MaterialProgress.describe(c,new MaterialProgress.Row("REFINED_DIAMOND",18,30,0,2,false,18,"",2,2),drill.choices),"Grind: 20x Ench. Diamond Block | In Forge: 2x Refined Diamond","some to grind, some in the Forge");
+  same(MaterialProgress.describe(c,new MaterialProgress.Row("REFINED_DIAMOND",20,20,0,0,false,20,""),drill.choices),"Done","finished");
+  same(MaterialProgress.describe(c,new MaterialProgress.Row("PLASMA",0,20,0,0,false,0,""),drill.choices),"Need 20","no smaller unit");
+  PlannerTest.check(new MaterialProgress.Row("REFINED_DIAMOND",18,20,0,2,false,18,"",2,2).waiting()&&!new MaterialProgress.Row("REFINED_DIAMOND",18,30,0,2,false,18,"",2,2).waiting(),"waiting means nothing left to collect");
+  StringBuilder view=new StringBuilder();for(var n:engine.displayed(engine.evaluate(drill,owned,Map.of(),Map.of()),drill)){var r=n.row();view.append("\n   ").append(c.item(r.id()).name).append("  ").append(GrindUnits.amount(r.equivalent())).append(" / ").append(r.total()).append("  -> ").append(MaterialProgress.describe(c,r,drill.choices));}
   System.out.println("X555 rows:"+view);
   same(GrindUnits.amount(18),"18","whole amounts have no decimals");
   same(GrindUnits.amount(18.46),"18.4","partial amounts show one decimal, rounded down");

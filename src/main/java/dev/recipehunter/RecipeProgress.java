@@ -129,6 +129,10 @@ public final class RecipeProgress {
   boolean stop=node.children.isEmpty();
   // "Auto": the gemstone the recipe asks for is the row; GrindUnits words it in the tier being worked on.
   if(gem)stop|="Auto".equals(goal.gemDisplay)||node.id.startsWith(goal.gemDisplay.toUpperCase(Locale.ROOT)+"_");
+  // "Auto": a row is something you collect in one unit (Refined Diamond = Enchanted Diamond Blocks) or cannot craft.
+  // Parts made from several things (Mithril Plate, Golden Plate) are opened up, so every Refined Diamond
+  // hidden inside them is counted in the same row as the ones the recipe asks for directly.
+  else if("Auto".equals(goal.materialDisplay))stop|=!root&&unit(node,goal);
   else if("Enchanted".equals(goal.materialDisplay))stop|=node.id.startsWith("ENCHANTED_")&&!node.id.endsWith("_BLOCK");
   else if("Enchanted Block".equals(goal.materialDisplay))stop|=node.id.startsWith("ENCHANTED_");
   else stop|=!root&&(node.id.startsWith("ENCHANTED_")||node.id.startsWith("REFINED_")||catalog.item(node.id).routes.stream().anyMatch(r->"forge".equals(r.type)));
@@ -141,6 +145,13 @@ public final class RecipeProgress {
    if(node.queued>0){Node job=new Node(node.id,node.parent,node.queued,0,node.pending,node.forge,false);job.reserved=node.queued;job.inForge=node.queuedForge;result.add(job);}
    for(Node child:node.children)collect(child,goal,result,false);
   }
+ }
+ /**
+  * A compression or refining step (Enchanted X, Refined X): the unit a material is collected in.
+  * Everything else that has a recipe, Forge parts and armor pieces included, is opened into its ingredients.
+  */
+ private boolean unit(Node node,Book.Goal goal){
+  return node.id.startsWith("ENCHANTED_")||node.id.startsWith("REFINED_");
  }
  /** Costs already embedded in an owned ancestor are NOT loose items in storage.
   * Keep full graph coverage for overall progress, strip it from acquisition rows.

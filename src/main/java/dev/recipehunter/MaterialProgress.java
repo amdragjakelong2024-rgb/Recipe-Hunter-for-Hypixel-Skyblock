@@ -18,6 +18,8 @@ public final class MaterialProgress {
    this(id,have,total,pending,forge,checked,have,"");
   }
   public boolean done(){return equivalent>=total-1e-9;}
+  /** Nothing left to collect, but not finished: the rest is in the Forge or planned. */
+  public boolean waiting(){return !done()&&remaining()<=1e-9;}
   public double fraction(){return total<=0?1:Math.clamp(equivalent/total,0.0,1.0);}
   public String count(){return have+"/"+total+(conversion.isEmpty()?"":" (+"+conversion+")");}
   public String percent(){
@@ -39,6 +41,20 @@ public final class MaterialProgress {
   if(rows==null||rows.isEmpty())return 1;
   double sum=0;for(Row row:rows)sum+=row.fraction();
   return Math.clamp(sum/rows.size(),0,1);
+ }
+
+ /**
+  * One line saying what to do about a material: what to grind, what is waiting in the Forge, or that it is done.
+  * "In Forge: 2x Refined Diamond" replaces the old "Need 0 | 2 in Forge".
+  */
+ public static String describe(Catalog catalog,Row row,Map<String,Integer> choices){
+  if(row.done())return "Done";
+  boolean forging=row.inForge()>0||row.forge()>0;double queued=Math.max(row.inForge(),row.reserved());
+  String waiting=queued>0?(forging?"In Forge: ":"Planned: ")+GrindUnits.amount(queued)+"x "+catalog.item(row.id()).name:"";
+  if(row.waiting())return waiting.isEmpty()?"Ready":waiting;
+  String grind=GrindUnits.text(catalog,row.id(),row.remaining(),choices);
+  String todo=grind.isEmpty()?row.needed():"Grind: "+grind;
+  return waiting.isEmpty()?todo:todo+" | "+waiting;
  }
 
  private record Requirement(String id,long total){}

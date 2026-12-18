@@ -94,17 +94,17 @@ public final class HudPanels {
   g.fill(1,19,W-1,22,TRACK);g.fill(1,19,1+(int)((W-2)*overall),22,FILL_TOP);
   int row=26;
   if(view.focus()==null){
-   g.text(font,"All materials ready!",7,row+2,GREEN,true);
-   g.text(font,"Craft it, then press Finish in /rh",7,row+14,SOFT,false);
+   g.text(font,view.idleTitle(),7,row+2,GREEN,true);
+   g.text(font,view.idleText(),7,row+14,SOFT,false);
    row+=30;
   }else row=focus(app,g,font,fx,goal,view.focus(),row,nanos);
   if(!view.others().isEmpty()){
    g.fill(6,row+1,W-6,row+2,0x33ffffff);row+=5;
    for(HudView.Line line:view.others()){
     int countWidth=font.width(line.count());
-    g.fill(6,row+3,9,row+6,line.fraction()>0?FILL_TOP:0xff6b6270);
+    g.fill(6,row+3,9,row+6,line.waiting()?FORGE:line.fraction()>0?FILL_TOP:0xff6b6270);
     g.text(font,fit(app,line.name(),W-26-countWidth),13,row,TEXT,false);
-    g.text(font,line.count(),W-6-countWidth,row,SOFT,false);
+    g.text(font,line.count(),W-6-countWidth,row,line.waiting()?FORGE:SOFT,false);
     row+=11;
    }
   }

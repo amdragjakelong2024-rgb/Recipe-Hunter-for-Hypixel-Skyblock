@@ -17,6 +17,10 @@
 - `/rh` book-opening animation with a turning cover.
 - Click an item icon to pin a large recipe preview; right-click opens SkyBlock's recipe.
 - Armor: `… Armor (Full Set)` entries track a whole set as one goal; pieces can still be tracked separately.
+- Material totals now include what is needed inside multi-ingredient parts: a DR-X555 lists 30 Refined Diamond (20 direct + 1 per Golden Plate inside each of the 10 Mithril Plates), not 20. Parts already made or owned remove their share.
+- Forge wording: `In Forge: 2x Refined Diamond` instead of `Need 0 | 2 in Forge`; a material that is only waiting on the Forge is no longer shown as "now grinding".
+- Each milestone, completion, streak mark and achievement is announced once.
+- Location hints send vanilla ores to the Royal Mines, where Pure Ore gives five per block.
 
 ## 0.4.1
 

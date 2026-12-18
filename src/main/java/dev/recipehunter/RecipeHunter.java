@@ -80,7 +80,7 @@ public final Celebration celebration=new Celebration();
     void ensureAccount(){
         String id=mc.getUser().getProfileId().toString();if(id.equals(account))return;account=id;
         bookPath=FabricLoader.getInstance().getConfigDir().resolve("recipehunter").resolve(id+".json");
-        try{book=Book.read(bookPath);writable=true;for(Book.Goal g:book.goals){g.owned.clear();g.materialDisplay="Compact";g.gemDisplay="Auto";}}catch(IOException e){book=new Book();writable=false;say("Book could not be loaded; original file preserved. "+e.getMessage());}
+        try{book=Book.read(bookPath);writable=true;for(Book.Goal g:book.goals){g.owned.clear();g.materialDisplay="Auto";g.gemDisplay="Auto";}}catch(IOException e){book=new Book();writable=false;say("Book could not be loaded; original file preserved. "+e.getMessage());}
         storagePath=bookPath.resolveSibling(id+"-storage.json");
         MenuTracker.Saved saved=MenuTracker.read(storagePath);
         storageProfile=menus.restore(saved,id)&&saved.profile!=null?saved.profile:"";
