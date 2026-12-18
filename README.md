@@ -16,7 +16,9 @@ Install Fabric Loader 0.20+ and Fabric API for Minecraft 26.2. Put the release J
 - Use `-`, `+`, an exact quantity or **Reset x1**. Expanding a material shows its ingredient chain.
 - Hide completed filters observed finished items and recorded craft history. Owned only uses finished items, never ingredient readiness.
 - Saving a recipe starts an additional craft: an older copy of its final item does not fill the new goal. Existing usable ingredients still count.
-- Hover icons for recipe previews; click an icon to request the corresponding Hypixel recipe. Server unlocks and recipe availability still apply.
+- Hover an item icon for a recipe preview; **click** it to pin a large preview showing how the item is made, and click again to close. **Right-click** asks SkyBlock for its own recipe view; server unlocks and recipe availability still apply.
+- **Armor**: every craftable armor set also has a `… Armor (Full Set)` entry whose materials are the four pieces combined. Save that to track the set as one goal, or save individual pieces to track them separately; a piece's page has a **Full set >** button.
+- `/rh` opens with a book animation (cover turns, pages are revealed); any click skips it and **Animation: Off** disables it.
 
 ## Live counters
 
@@ -36,7 +38,25 @@ The mod does not query authenticated Hypixel profile APIs. Inventory is live; un
 
 Checklist marks and old manual quantity overrides do not create inventory. Forge jobs and explicit diary reservations remain separate from owned materials. A full material-equivalence bar is not proof that intermediate crafts, Forge waiting or unlock requirements are complete.
 
-Press **E** or **T** to use the HUD's `<` and `>` arrows. Each page displays seven materials. Pages never advance automatically. In inventory, drag a panel's title to move it and scroll over it to resize.
+### Grind HUD
+
+Each visible goal has one panel. The material being collected right now is in focus: a counter that glides to its new value, an animated bar, what is still to grind in a sensible unit, the measured pace and the time left at that pace. Other open materials are one line each, finished ones collapse into a count, and long lists end in `+N more in /rh`. The overall percentage is the average of the material rows, so one missing material no longer shows the whole goal as 0%.
+
+Pace is measured from the last five minutes of observed gains and is an estimate, not a promise. A count that jumps while a storage menu is open is treated as newly learned, not collected: it moves the counter without firing milestones.
+
+In the inventory, drag a panel's title to move it and scroll over it to resize; `/rh gui` does the same without the inventory.
+
+### Grind extras
+
+All of these only react to numbers the mod already tracks. They can be turned off in `/rh settings` or with the commands below.
+
+- **Streak**: consecutive collection batches less than 45 seconds apart.
+- **Milestones**: a banner and a chime at 25%, 50%, 75% and on completing a material.
+- **Achievements**: 14 local badges for items collected, streaks, active time, materials and goals finished (`/rh achievements`). They are stored in your config file and never sent anywhere.
+- **Soft mining sound**: while a goal is tracked on SkyBlock and you hold a mining tool, nearby block hit/break sounds are played as a quiet amethyst chime. It changes only what you hear, like a resource pack.
+- **Location hint**: a line naming where the focused material is commonly collected, and whether you are already there. Text only; nothing is drawn in the world.
+
+The mod reads what the client is already shown (inventory, chat, open menus, tab list, scoreboard) and draws on top. It never clicks, moves, mines or sends commands for you; the only command it sends is `/viewrecipe`, when you right-click an item to ask SkyBlock for its recipe. Hypixel treats every mod as use-at-your-own-risk.
 
 ## Craft Diary
 
@@ -57,6 +77,8 @@ The mod has no AI assistant, provider chat or API-key configuration. Obsolete pr
 | `/rh diary` | Craft Diary |
 | `/rh calc` | Arithmetic and optional mining estimate |
 | `/rh gui` | HUD position and size |
+| `/rh achievements` | Grind achievements and lifetime stats |
+| `/rh effects`, `/rh miningsound`, `/rh locations` | Toggle grind extras |
 | `/rh settings` | Appearance and observation settings |
 | `/rh save`, `/rh hide`, `/rh show` | Last-selected goal controls |
 | `/rh bigger`, `/rh smaller` | Book size |

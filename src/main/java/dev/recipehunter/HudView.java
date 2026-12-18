@@ -11,7 +11,7 @@ import java.util.*;
  * big counter; the rest are one-line reminders, and finished ones collapse into
  * a count. That is the "next step, not a wall of parts" view.
  */
-public record HudView(String goalId,String title,double overall,Focus focus,List<Line> others,int done,int hidden,String place,boolean here){
+public record HudView(String goalId,String title,double overall,Focus focus,List<Line> others,int done,int hidden,String place,boolean here,String doneText,String moreText,String placeText){
  public record Focus(String id,String name,long total,double equivalent,double forgeFraction,String detail,String pace){}
  public record Line(String id,String name,String count,double fraction){}
  /** Other materials listed under the focused one before the rest collapses into "+N more". */
@@ -39,7 +39,8 @@ public record HudView(String goalId,String title,double overall,Focus focus,List
    Locations.Place where=Locations.forItem(catalog,focus.id(),goal.choices);
    if(where!=null){place=where.name();here=where.here(context);}
   }
-  return new HudView(goal.id,catalog.item(goal.id).name+(goal.count>1?" x"+goal.count:""),MaterialProgress.overall(rows),focus,List.copyOf(others),done,hidden,place,here);
+  return new HudView(goal.id,catalog.item(goal.id).name+(goal.count>1?" x"+goal.count:""),MaterialProgress.overall(rows),focus,List.copyOf(others),done,hidden,place,here,
+   done>0?done+" done":"",hidden>0?"+"+hidden+" more in /rh":"",place.isEmpty()?"":(here?"\u00bb Here: ":"\u00bb Go to: ")+place);
  }
  public boolean complete(){return focus==null;}
 }

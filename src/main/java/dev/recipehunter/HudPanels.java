@@ -33,6 +33,16 @@ public final class HudPanels {
   String text=GrindUnits.amount(shown)+String.format(Locale.US," / %,d",total);
   COUNTS.put(key,new String[]{stamp,text});return text;
  }
+ // Trimmed strings and the streak label are remembered, so a still HUD allocates nothing per frame.
+ private static final Map<String,String> FITTED=new HashMap<>();
+ private static String fit(RecipeHunter app,String text,int width){
+  if(FITTED.size()>400)FITTED.clear();
+  String key=width+"|"+text,cached=FITTED.get(key);
+  if(cached==null)FITTED.put(key,cached=app.trim(text,width));
+  return cached;
+ }
+ private static int streakShown=-1;private static String streakText="";
+ private static String streak(int streak){if(streak!=streakShown){streakShown=streak;streakText="x"+streak+" streak";}return streakText;}
  private static final String[] PERCENT=new String[1001];
  private static String percent(double fraction){
   int tenths=(int)Math.clamp(Math.floor(fraction*1000+1e-6),0,1000);
@@ -75,12 +85,12 @@ public final class HudPanels {
   g.fill(0,0,W,h,PANEL);g.fill(1,1,W-1,19,HEADER);g.outline(0,0,W,h,EDGE);
   g.item(icon(app,goal.id),3,2);
   if(view==null){
-   g.text(font,app.trim(app.catalog.item(goal.id).name,W-30),23,6,GOLD,true);g.text(font,"Loading...",7,28,SOFT,false);
+   g.text(font,fit(app,app.catalog.item(goal.id).name,W-30),23,6,GOLD,true);g.text(font,"Loading...",7,28,SOFT,false);
    g.pose().popMatrix();return;
   }
   double overall=fx.glide(goal.id+"|#overall").at(view.overall(),nanos);
   String total=percent(overall);int totalWidth=font.width(total);
-  g.text(font,app.trim(view.title(),W-34-totalWidth),23,6,GOLD,true);g.text(font,total,W-6-totalWidth,6,GREEN,true);
+  g.text(font,fit(app,view.title(),W-34-totalWidth),23,6,GOLD,true);g.text(font,total,W-6-totalWidth,6,GREEN,true);
   g.fill(1,19,W-1,22,TRACK);g.fill(1,19,1+(int)((W-2)*overall),22,FILL_TOP);
   int row=26;
   if(view.focus()==null){
@@ -93,18 +103,18 @@ public final class HudPanels {
    for(HudView.Line line:view.others()){
     int countWidth=font.width(line.count());
     g.fill(6,row+3,9,row+6,line.fraction()>0?FILL_TOP:0xff6b6270);
-    g.text(font,app.trim(line.name(),W-26-countWidth),13,row,TEXT,false);
+    g.text(font,fit(app,line.name(),W-26-countWidth),13,row,TEXT,false);
     g.text(font,line.count(),W-6-countWidth,row,SOFT,false);
     row+=11;
    }
   }
   if(view.done()>0||view.hidden()>0){
    int at=7;
-   if(view.done()>0){String done=view.done()+" done";g.text(font,done,at,row+1,GREEN,false);at+=font.width(done)+8;}
-   if(view.hidden()>0)g.text(font,"+"+view.hidden()+" more in /rh",at,row+1,SOFT,false);
+   if(view.done()>0){g.text(font,view.doneText(),at,row+1,GREEN,false);at+=font.width(view.doneText())+8;}
+   if(view.hidden()>0)g.text(font,view.moreText(),at,row+1,SOFT,false);
    row+=12;
   }
-  if(!view.place().isEmpty())g.text(font,app.trim((view.here()?"\u00bb Here: ":"\u00bb Go to: ")+view.place(),W-12),7,row+1,view.here()?GREEN:GOLD,false);
+  if(!view.place().isEmpty())g.text(font,fit(app,view.placeText(),W-12),7,row+1,view.here()?GREEN:GOLD,false);
   g.pose().popMatrix();
   if(mx>=x&&mx<x+W*scale&&my>=y&&my<y+20*scale)RecipePreview.render(app,g,goal.id,goal,mx,my);
  }
@@ -116,14 +126,14 @@ public final class HudPanels {
   g.text(font,"NOW GRINDING",7,top,0xff7fd69a,false);
   int streak=app.grind.streak(now);
   if(streak>=2){
-   String text="x"+streak+" streak";float bump=fx.streakBump(nanos),life=(float)app.grind.streakLife(now);
+   String text=streak(streak);float bump=fx.streakBump(nanos),life=(float)app.grind.streakLife(now);
    int color=HudFx.mix(0xff8a7f72,HudFx.mix(GOLD,0xffff9a4a,Math.min(1f,streak/40f)),.35f+.65f*life),width=font.width(text);
    if(bump>0){
     float s=1+.35f*bump;g.pose().pushMatrix();g.pose().translate(W-7-width/2f,top+4);g.pose().scale(s,s);g.text(font,text,-width/2,-4,color,true);g.pose().popMatrix();
    }else g.text(font,text,W-7-width,top,color,true);
   }
   g.item(icon(app,focus.id()),5,top+11);
-  g.text(font,app.trim(focus.name(),W-32),26,top+11,0xffffffff,true);
+  g.text(font,fit(app,focus.name(),W-32),26,top+11,0xffffffff,true);
   HudFx.Glide glide=fx.glide(goal.id+"|"+focus.id());double shown=glide.at(focus.equivalent(),nanos);
   double fraction=focus.total()<=0?1:Math.clamp(shown/focus.total(),0,1);
   g.text(font,count(goal.id,shown,focus.total()),26,top+22,TEXT,false);
@@ -141,8 +151,8 @@ public final class HudPanels {
     g.fill(Math.max(left,fill-1),barTop-1,Math.min(right,fill+1),barBottom+1,0xffeaffd0);
    }
   }
-  g.text(font,app.trim(focus.detail(),W-14),7,top+45,GOLD,false);
-  if(!focus.pace().isEmpty())g.text(font,app.trim(focus.pace(),W-14),7,top+56,SOFT,false);
+  g.text(font,fit(app,focus.detail(),W-14),7,top+45,GOLD,false);
+  if(!focus.pace().isEmpty())g.text(font,fit(app,focus.pace(),W-14),7,top+56,SOFT,false);
   for(HudFx.Pop pop:fx.pops(nanos)){
    if(!pop.goal().equals(goal.id))continue;
    float t=(nanos-pop.bornNanos())/(float)HudFx.POP_NANOS;int width=font.width(pop.text());
@@ -162,5 +172,5 @@ public final class HudPanels {
   if(!toast.iconId().isEmpty())g.item(icon(app,toast.iconId()),x+7,y+7);
   g.text(font,toast.title(),x+30,y+5,toast.color(),true);g.text(font,toast.subtitle(),x+30,y+17,TEXT,false);
  }
- public static void forget(){ICONS.clear();COUNTS.clear();}
+ public static void forget(){ICONS.clear();COUNTS.clear();FITTED.clear();}
 }

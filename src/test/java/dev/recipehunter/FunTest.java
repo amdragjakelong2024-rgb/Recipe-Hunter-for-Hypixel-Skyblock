@@ -92,6 +92,35 @@ final class FunTest {
   PlannerTest.check(diamonds.here("skyblock\n \u23e3 diamond reserve\n"),"recognises being there");
   PlannerTest.check(!diamonds.here("skyblock\n \u23e3 village\n")&&!diamonds.here("")&&!diamonds.here(null),"and not being there");
 
+  // --- HUD content ---
+  Book.Goal x555=new Book.Goal("TITANIUM_DRILL_3");RecipeProgress hudEngine=new RecipeProgress(c);GrindSession hud=new GrindSession();long h=9_000_000;
+  var first=hudEngine.displayed(hudEngine.evaluate(x555,Map.of("TITANIUM_DRILL_2",1L,"REFINED_TITANIUM",16L,"REFINED_DIAMOND",17L),Map.of(),Map.of()),x555).stream().map(RecipeProgress.Node::row).toList();
+  hud.update(x555.id,first,h);
+  var second=hudEngine.displayed(hudEngine.evaluate(x555,Map.of("TITANIUM_DRILL_2",1L,"REFINED_TITANIUM",16L,"REFINED_DIAMOND",18L),Map.of(),Map.of()),x555).stream().map(RecipeProgress.Node::row).toList();
+  hud.update(x555.id,second,h+=30_000);
+  HudView view=HudView.build(c,x555,second,hud,"skyblock\n diamond reserve",h,true);
+  same(view.focus().id(),"REFINED_DIAMOND","the HUD focuses the material just collected");
+  same(view.focus().detail(),"Grind: 4x Ench. Diamond Block","focus says what to grind");
+  PlannerTest.check(view.focus().pace().contains("/h")&&view.focus().pace().contains("left"),"focus shows pace and time left (got "+view.focus().pace()+")");
+  same(view.done(),2,"finished materials collapse into a count");same(view.doneText(),"2 done","done wording");
+  same(view.others().stream().map(HudView.Line::id).toList(),List.of("ENCHANTED_IRON_BLOCK","PLASMA","MITHRIL_PLATE"),"open materials are listed, the focused one is not repeated");
+  same(view.others().getFirst().count(),"0 / 2","other rows show a plain count");
+  same(view.placeText(),"\u00bb Here: Deep Caverns - Diamond Reserve","location line when already there");
+  same(HudView.build(c,x555,second,hud,"skyblock\n village",h,true).placeText(),"\u00bb Go to: Deep Caverns - Diamond Reserve","location line when elsewhere");
+  same(HudView.build(c,x555,second,hud,"",h,false).placeText(),"","location hints can be switched off");
+  PlannerTest.check(Math.abs(view.overall()-MaterialProgress.overall(second))<1e-9&&view.overall()>0.4,"overall progress is the row average");
+  var finished=hudEngine.displayed(hudEngine.evaluate(x555,Map.of("TITANIUM_DRILL_2",1L,"REFINED_TITANIUM",16L,"REFINED_DIAMOND",20L,"ENCHANTED_IRON_BLOCK",2L,"PLASMA",20L,"MITHRIL_PLATE",10L),Map.of(),Map.of()),x555).stream().map(RecipeProgress.Node::row).toList();
+  HudView ready=HudView.build(c,x555,finished,hud,"",h,true);
+  PlannerTest.check(ready.complete()&&ready.others().isEmpty()&&ready.placeText().isEmpty(),"a goal with every material shows the ready state");
+  List<MaterialProgress.Row> many=new ArrayList<>();for(int i=0;i<12;i++)many.add(row("ITEM_"+i,0,10));
+  HudView crowded=HudView.build(c,new Book.Goal("X"),many,new GrindSession(),"",h,true);
+  same(crowded.others().size(),HudView.MAX_OTHERS,"long lists are capped");same(crowded.hidden(),12-1-HudView.MAX_OTHERS,"the rest is counted");same(crowded.moreText(),"+6 more in /rh","hidden wording");
+  // A storage menu teaches the mod a bigger number: that is knowledge, not a gain.
+  GrindSession quiet=new GrindSession();quiet.update("G",List.of(row("A",0,100)),1000);
+  PlannerTest.check(quiet.update("G",List.of(row("A",60,100)),2000,true).isEmpty(),"opening a Sack never fires milestones");
+  same(count(quiet.update("G",List.of(row("A",61,100)),3000),GrindSession.Kind.GAIN),1L,"real gains count again afterwards");
+  same(count(quiet.update("G",List.of(row("A",61,100)),4000),GrindSession.Kind.MILESTONE),0L,"and the learned amount never replays its milestones");
+
   // --- Armor sets ---
   int shared=c.items.size();
   Catalog sets=new Catalog(Files.newInputStream(Path.of(System.getProperty("recipehunter.catalog"))));

@@ -53,7 +53,9 @@ use-at-your-own-risk; this design keeps to the passive-overlay kind.
 
 ## Steps
 
-1. **Foundation (done in 0.5.0):** port to 26.2; one network link = one
+All four steps are implemented in 0.5.0 (in development); live behaviour on Hypixel is still to be confirmed by the owner.
+
+1. **Foundation:** port to 26.2; one network link = one
    session so world changes keep counts; save/restore Sack and Ender Chest
    observations; strict profile detection; recompute only on change; one-time
    Sack Notifications hint.

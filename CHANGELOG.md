@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.5.0 (in development) — remaster, step 1
+## 0.5.0 (in development) — remaster
 
 - Updated to Minecraft 26.2 (Fabric Loader 0.20.1, Fabric API 0.161.2, Loom 1.20.2, Gradle 9.9.4).
 - Fixed: counters were wiped every time Hypixel moved the player to another server, so Sacks had to be reopened before counting resumed. A world change on the same connection now keeps all observed storage.
@@ -11,6 +11,12 @@
 - Removed the Material Display / Gemstone Display pickers and **Reset branches**. Every row now carries an automatic grind line in the unit worth collecting (`Grind: 4x Ench. Diamond Block`), with stack counts and a remainder in the next smaller unit.
 - HUD and recipe page show plain `18 / 20` instead of `Known 18.00 / 20`; finished rows say `Done`.
 - Recipe page shows four materials per page; **Recipe tree** is now **Show all parts** / **Simple list**.
+- New grind HUD: one focused material with a gliding counter and animated bar, pace and time left, other materials as single lines, finished ones collapsed. Drawing uses ready-made text and cached icons; the old HUD rebuilt item icons every frame.
+- Overall goal progress is the average of its materials instead of staying at 0% until everything has arrived.
+- Grind extras: streaks, milestone banners, 14 local achievements (`/rh achievements`), a soft client-side mining sound, and a written hint for where the focused material is collected. Each can be switched off.
+- `/rh` book-opening animation with a turning cover.
+- Click an item icon to pin a large recipe preview; right-click opens SkyBlock's recipe.
+- Armor: `… Armor (Full Set)` entries track a whole set as one goal; pieces can still be tracked separately.
 
 ## 0.4.1
 
