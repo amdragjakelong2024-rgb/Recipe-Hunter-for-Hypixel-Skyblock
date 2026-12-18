@@ -2,7 +2,7 @@ name: Build Recipe Hunter (no automatic release)
 
 on:
   push:
-    branches: [ main, 'update/**' ]
+    branches: [ main, 'update/**', 'remaster/**' ]
   workflow_dispatch:
 
 jobs:
@@ -18,21 +18,21 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      - name: Install Gradle 9.7.0
+      - name: Install Gradle 9.9.4
         run: |
-          curl -L https://services.gradle.org/distributions/gradle-9.7.0-bin.zip -o /tmp/gradle.zip
+          curl -L https://services.gradle.org/distributions/gradle-9.9.4-bin.zip -o /tmp/gradle.zip
           unzip -q /tmp/gradle.zip -d /tmp
       - name: Check SkyBlock catalogue scope
         run: python3 scripts/check_catalog_scope.py
       - name: Build and test
-        run: /tmp/gradle-9.7.0/bin/gradle build plannerTest
+        run: /tmp/gradle-9.9.4/bin/gradle build plannerTest
       - name: Native Minecraft UI smoke test
-        if: startsWith(github.ref, 'refs/heads/update/')
+        if: startsWith(github.ref, 'refs/heads/update/') || startsWith(github.ref, 'refs/heads/remaster/')
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
           ALSOFT_DRIVERS: 'null'
         run: |
-          timeout 300s xvfb-run -a /tmp/gradle-9.7.0/bin/gradle runClient -PuiSmoke --args='--width 1280 --height 800'
+          timeout 300s xvfb-run -a /tmp/gradle-9.9.4/bin/gradle runClient -PuiSmoke --args='--width 1280 --height 800'
           test -f run/ui-smoke/PASS.txt
           test ! -f run/ui-smoke/FAIL.txt
       - name: Upload native UI screenshots
@@ -48,7 +48,7 @@ jobs:
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
         with:
-          name: recipe-hunter-0.4.2-mc26.1.2
+          name: recipe-hunter-0.5.0-mc26.2
           path: |
             build/libs/
             build/reports/catalogue-progress.txt
