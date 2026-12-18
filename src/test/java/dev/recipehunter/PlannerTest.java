@@ -217,6 +217,8 @@ public final class PlannerTest {
         DiaryTest.run(c);
         SessionTest.run(c);
         GrindUnitsTest.run(c);
+        System.setProperty("recipehunter.catalog",args[0]);
+        FunTest.run(c);
         System.out.println("PASS: "+checks+" checks; "+c.items.size()+" catalogue items.");
         System.out.println("Legendary stone raw totals: "+stone.leaves);
         System.out.println("Epic -> Legendary totals: "+epicOwned.leaves);

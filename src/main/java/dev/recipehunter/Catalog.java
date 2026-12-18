@@ -38,6 +38,44 @@ public final class Catalog {
             if(n>0){ingredient.count=Math.multiplyExact(ingredient.count,n);ingredient.id=base;}
         }catch(ArithmeticException|NumberFormatException ignored){}
     }
+    public static final String SET_PREFIX="ARMOR_SET_";
+    private static final List<String> PIECES=List.of("_HELMET","_CHESTPLATE","_LEGGINGS","_BOOTS");
+    /**
+     * Adds one virtual "full set" entry per craftable armor set, whose recipe is its four pieces.
+     * A set goal then merges the materials of all pieces into one list; saving the pieces
+     * one by one still tracks them separately. Sets are not SkyBlock items and have no server recipe.
+     */
+    public int addArmorSets(){
+        List<Item> sets=new ArrayList<>();
+        for(Item chest:List.copyOf(items.values())){
+            if(!chest.id.endsWith("_CHESTPLATE")||chest.id.startsWith(SET_PREFIX))continue;
+            String prefix=chest.id.substring(0,chest.id.length()-"_CHESTPLATE".length());
+            if(prefix.isEmpty()||items.containsKey(SET_PREFIX+prefix))continue;
+            boolean craftable=true;
+            for(String piece:PIECES){Item part=items.get(prefix+piece);if(part==null||part.routes.isEmpty()){craftable=false;break;}}
+            if(!craftable)continue;
+            Item set=new Item();set.id=SET_PREFIX+prefix;
+            set.name=(chest.name.endsWith(" Chestplate")?chest.name.substring(0,chest.name.length()-" Chestplate".length()):chest.name)+" Armor (Full Set)";
+            set.icon=chest.icon;set.color=chest.color;set.requirement=chest.requirement==null?"":chest.requirement;set.wiki=chest.wiki==null?"":chest.wiki;
+            Route route=new Route();route.type="set";route.count=1;
+            for(String piece:PIECES)route.inputs.add(new Ingredient(prefix+piece,1));
+            set.routes.add(route);sets.add(set);
+        }
+        for(Item set:sets){
+            items.put(set.id,set);names.computeIfAbsent(normal(set.name),k->new HashSet<>()).add(set.id);
+            for(Ingredient in:set.routes.getFirst().inputs){List<String> list=uses.computeIfAbsent(in.id,k->new ArrayList<>());if(!list.contains(set.id))list.add(set.id);}
+        }
+        return sets.size();
+    }
+    public static boolean isSet(String id){return id!=null&&id.startsWith(SET_PREFIX);}
+    /** The full-set entry an armor piece belongs to, or "" when there is none. */
+    public String setOf(String id){
+        if(id==null||isSet(id))return "";
+        for(String piece:PIECES)if(id.endsWith(piece)){String set=SET_PREFIX+id.substring(0,id.length()-piece.length());return items.containsKey(set)?set:"";}
+        return "";
+    }
+    /** The catalogue entry whose icon represents {@code id}: a set is drawn as its chestplate. */
+    public String iconId(String id){return isSet(id)?id.substring(SET_PREFIX.length())+"_CHESTPLATE":id;}
     /** Resolve metadata first; labels must have exactly one catalogue match. */
     public String resolve(String value){
         if(value==null)return "";if(items.containsKey(value))return value;

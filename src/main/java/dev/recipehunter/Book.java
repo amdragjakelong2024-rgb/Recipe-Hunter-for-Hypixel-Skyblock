@@ -22,6 +22,10 @@ public final class Book {
     public boolean uiSounds=true,animations=true;
     /** Set once Hypixel's itemized Sack messages have been seen, so the setup hint is never repeated. */
     public boolean sackNoticeSeen=false;
+    /** Grind extras: milestone pops and streaks, the softer mining sound, and the "where to collect" line. */
+    public boolean grindEffects=true,miningSound=true,locationHints=true;
+    public Achievements.Stats stats=new Achievements.Stats();
+    public Set<String> achievements=new LinkedHashSet<>();
     public boolean celebrations=true,celebrationSound=true;
     public double guiScale=1.0,hudScale=1.0;
     public String diaryDraft="",diaryEditingKey="";
@@ -32,6 +36,7 @@ public final class Book {
         try(var r=Files.newBufferedReader(path)){
             Book b=GSON.fromJson(r,Book.class);if(b==null||b.goals==null)throw new IOException("Invalid book");
             if(b.history==null)b.history=new HashSet<>();
+            if(b.stats==null)b.stats=new Achievements.Stats();if(b.achievements==null)b.achievements=new LinkedHashSet<>();
             if(b.celebrated==null)b.celebrated=new HashSet<>();if(b.completed==null)b.completed=new HashSet<>();if(b.diary==null)b.diary=new ArrayList<>();
             if(b.diaryDraft==null)b.diaryDraft="";if(b.diaryEditingKey==null)b.diaryEditingKey="";
             b.guiScale=Math.clamp(b.guiScale,0.65,1.6);b.hudScale=Math.clamp(b.hudScale,0.65,1.6);

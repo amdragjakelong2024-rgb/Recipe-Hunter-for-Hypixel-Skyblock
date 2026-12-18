@@ -31,6 +31,16 @@ public final class MaterialProgress {
   }
  }
 
+ /**
+  * Progress of a whole goal as the average of its rows. The recipe engine reports how many
+  * finished items the stock could make, which stays at 0% until every material has arrived.
+  */
+ public static double overall(List<Row> rows){
+  if(rows==null||rows.isEmpty())return 1;
+  double sum=0;for(Row row:rows)sum+=row.fraction();
+  return Math.clamp(sum/rows.size(),0,1);
+ }
+
  private record Requirement(String id,long total){}
 
  public static List<Row> rows(Book.Goal goal,Planner.Plan plan,Map<String,Long> stock,Map<String,Long> pending,Map<String,Long> forge){
