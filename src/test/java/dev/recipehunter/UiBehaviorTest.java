@@ -14,6 +14,6 @@ public final class UiBehaviorTest {
   PlannerTest.check(!CompletionFilter.include(CompletionFilter.Mode.OWNED_ONLY,"ENCHANTED_DIAMOND_BLOCK",mats,Set.of()),"owned filter excludes merely available ingredients");
   PlannerTest.check(CompletionFilter.include(CompletionFilter.Mode.OWNED_ONLY,"ENCHANTED_DIAMOND_BLOCK",Map.of("ENCHANTED_DIAMOND_BLOCK",1L),Set.of()),"owned filter accepts physical finished item");
   PlannerTest.check(!CompletionFilter.include(CompletionFilter.Mode.HIDE_COMPLETED,"ENCHANTED_DIAMOND_BLOCK",Map.of(),Set.of("ENCHANTED_DIAMOND_BLOCK")),"hide completed respects recorded craft history");
-  PlannerTest.eq(HudPanels.PER_PAGE,7,"HUD displays seven materials per page");
+  PlannerTest.eq(HudView.MAX_OTHERS,5,"HUD lists five other materials under the focused one");
  }
 }

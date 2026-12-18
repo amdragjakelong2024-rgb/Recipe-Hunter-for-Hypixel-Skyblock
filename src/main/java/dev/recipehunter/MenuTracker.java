@@ -13,6 +13,8 @@ public final class MenuTracker {
  private Object menu;private int ticks;private long lastForgeMenuAt;
  /** Bumped whenever observed storage changes, so progress is recomputed only when needed. */
  public long revision;
+ /** Items Hypixel reported as added to Sacks this session; feeds the lifetime collection counter. */
+ public long sackAdded;
  public void clear(){revision++;forgeObservations.clear();lastForgeMenuAt=0;ender.clear();sacks.clear();sackSnapshots.clear();uncertainSacks.clear();forge.clear();menu=null;ticks=0;lastSackSnapshotAt=0;lastSackMessageAt=0;lastSackNoticeAt=0;sackNoticeCount=0;sackParsedCount=0;sackUnparsedCount=0;}
  public static long stored(String lore){
   Matcher m=Pattern.compile("(?im)^(?:Stored|Amount)\\s*:\\s*([0-9][0-9,]*)(?=\\s*(?:/|$))").matcher(lore.strip());
@@ -71,6 +73,7 @@ public final class MenuTracker {
    // Once the overlap window ends, resume from a conservative observed lower bound.
    // The old snapshot is ambiguous; keeping its uncertainty forever froze mining HUDs.
    if(uncertainSacks.remove(e.getKey())){sacks.remove(e.getKey());sackSnapshots.remove(e.getKey());}
+   if(e.getValue()>0)sackAdded+=e.getValue();
    long before=sacks.getOrDefault(e.getKey(),0L);
    long next=e.getValue()>0?(before>Long.MAX_VALUE-e.getValue()?Long.MAX_VALUE:before+e.getValue()):Math.max(0,before+e.getValue());
    sacks.put(e.getKey(),next);

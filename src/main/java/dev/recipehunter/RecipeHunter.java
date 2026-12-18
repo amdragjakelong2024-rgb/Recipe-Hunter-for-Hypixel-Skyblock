@@ -42,6 +42,10 @@ public final Celebration celebration=new Celebration();
     public final Map<String,List<MaterialProgress.Row>> hudProgress=new HashMap<>();
     /** Goal id -> material id -> what is still to grind, worded once per refresh, never per frame. */
     public final Map<String,Map<String,String>> hudGrind=new HashMap<>();
+    /** Ready-to-draw HUD content per goal, rebuilt with the progress; see HudView. */
+    public final Map<String,HudView> hudViews=new HashMap<>();
+    public final GrindSession grind=new GrindSession();public final HudFx fx=new HudFx();
+    private Map<String,Long> lastInventory;private long countedSackAdds,activeRemainderMs;private int unsavedStats;
     public String grind(Book.Goal goal,String id,double remaining){return GrindUnits.text(catalog,id,remaining,goal.choices);}
     public RecipeProgress.Node tree(Book.Goal goal){
         RecipeProgress.Node cached=progressTrees.get(goal.id);if(cached!=null&&book.find(goal.id)==goal)return cached;
@@ -51,7 +55,7 @@ public final Celebration celebration=new Celebration();
     @Override public void onInitializeClient(){
         INSTANCE=this; InventoryOverlay.register(this);
         try{RetiredSettings.remove(FabricLoader.getInstance().getConfigDir().resolve("recipehunter-private"));}catch(IOException e){System.err.println("[Recipe Hunter] Could not remove retired private settings.");}
-        try{catalog=new Catalog(getClass().getResourceAsStream("/assets/recipehunter/catalog.json"));planner=new Planner(catalog);}catch(Exception e){error=e.getMessage();}
+        try{catalog=new Catalog(getClass().getResourceAsStream("/assets/recipehunter/catalog.json"));catalog.addArmorSets();planner=new Planner(catalog);}catch(Exception e){error=e.getMessage();}
         ClientCommandRegistrationCallback.EVENT.register((dispatcher,access)->{dispatcher.register(literal("rh")
             .executes(ctx->{openHome();return 1;})
             .then(argument("query",StringArgumentType.greedyString()).executes(ctx->{command(StringArgumentType.getString(ctx,"query"));return 1;})));
@@ -61,7 +65,7 @@ public final Celebration celebration=new Celebration();
         UiSmoke.register(this);
         ClientPlayConnectionEvents.JOIN.register((handler,sender,client)->joined(handler.getConnection()));
         // Hypixel world changes can look like a disconnect: keep the evidence, just save it.
-        ClientPlayConnectionEvents.DISCONNECT.register((handler,client)->{saveStorage();progressTrees.clear();hudProgress.clear();hudPlans.clear();refresh.invalidate();celebration.reset();});
+        ClientPlayConnectionEvents.DISCONNECT.register((handler,client)->{saveStorage();saveStats();MiningSound.active=false;progressTrees.clear();hudProgress.clear();hudPlans.clear();refresh.invalidate();celebration.reset();});
         ClientReceiveMessageEvents.GAME.register((message,overlay)->{
             if(catalog!=null&&onHypixel()){
                 celebration.message(this,message.getString());
@@ -89,6 +93,7 @@ public final Celebration celebration=new Celebration();
         if(!session.begin(link))return;
         saveStorage();storageLoaded=false;
         ownership.clear();menus.clear();ledger.clear();estimates.reset();draft=null;account="";profile="";storageProfile="";skyblockTicks=0;sackHintShown=false;
+        grind.reset();fx.reset();hudViews.clear();lastInventory=null;countedSackAdds=0;MiningSound.active=false;
     }
     /** Hypixel announced the active SkyBlock profile; another profile owns different storage. */
     void playingOn(String name){
@@ -97,12 +102,78 @@ public final Celebration celebration=new Celebration();
         profile=name;storageProfile=name;
         if(!other)return;
         ownership.clear();menus.clear();ledger.clear();progressTrees.clear();hudProgress.clear();hudPlans.clear();refresh.invalidate();estimates.reset();celebration.reset();
+        grind.reset();fx.reset();hudViews.clear();lastInventory=null;countedSackAdds=0;
         for(Book.Goal g:book.goals)g.owned.clear();for(var e:book.diary)e.active=false;persist();saveStorage();
     }
     void saveStorage(){
         if(!storageLoaded||storagePath==null||account.isEmpty()||menus.revision==savedRevision)return;
         try{var out=menus.export(account);out.profile=profile.isEmpty()?storageProfile:profile;menus.write(storagePath,out);savedRevision=menus.revision;}
         catch(IOException|RuntimeException e){System.err.println("[Recipe Hunter] Could not save storage observations: "+e.getMessage());}
+    }
+    /** A goal is on the HUD and still open: the only time grind extras do anything. */
+    private boolean tracking(){for(Book.Goal g:book.goals)if(g.visible&&!g.finished)return true;return false;}
+    /** Lifetime "items collected": inventory pickups while playing, plus what Hypixel reports going into Sacks. */
+    private void collected(Map<String,Long> carried){
+        boolean playing=onHypixel()&&mc.gui.screen()==null&&tracking();long gained=0;
+        if(playing&&lastInventory!=null)for(var e:carried.entrySet()){long delta=e.getValue()-lastInventory.getOrDefault(e.getKey(),0L);if(delta>0)gained+=delta;}
+        lastInventory=playing?carried:null;
+        long sacked=menus.sackAdded;if(sacked<countedSackAdds)countedSackAdds=sacked;
+        if(tracking())gained+=sacked-countedSackAdds;
+        countedSackAdds=sacked;
+        if(gained>0){book.stats.items=book.stats.items>Long.MAX_VALUE-gained?Long.MAX_VALUE:book.stats.items+gained;unsavedStats++;badges();}
+        var player=mc.player;
+        boolean tool=false;
+        if(book.miningSound&&playing&&context.contains("skyblock")&&player!=null){var held=player.getMainHandItem();tool=!held.isEmpty()&&MiningSound.miningTool(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(held.getItem()).getPath(),Ownership.id(held));}
+        MiningSound.active=tool;
+    }
+    /** Turns fresh progress into streaks, milestone toasts and the ready-made HUD content. */
+    private void grindRefresh(Map<String,List<MaterialProgress.Row>> rows,long now){
+        // In a storage menu a count jumping up means the mod just learned it, not that it was collected.
+        boolean quiet=!onHypixel()||mc.gui.screen() instanceof AbstractContainerScreen<?>;long nanos=System.nanoTime();
+        hudViews.keySet().removeIf(id->book.find(id)==null);
+        for(Book.Goal goal:book.goals){
+            List<MaterialProgress.Row> list=rows.getOrDefault(goal.id,List.of());
+            boolean live=goal.visible&&!goal.finished;
+            for(GrindSession.Event event:grind.update(goal.id,list,now,quiet||!live)){
+                if(!book.grindEffects)continue;
+                String name=catalog.item(event.item()).name;
+                switch(event.kind()){
+                    case GAIN->{fx.gain(goal.id,event.item(),"+"+GrindUnits.amount(Math.max(event.amount(),.1)),nanos);int streak=grind.streak(now);if(streak>=2)fx.bumpStreak(nanos);UiSounds.gain(this,streak);}
+                    case MILESTONE->{fx.toast(String.format(Locale.US,"%.0f%% of %s",event.amount(),name),event.amount()>=75?"Almost there!":event.amount()>=50?"Halfway - keep it up!":"Good start!",event.item(),0xffffd98a);UiSounds.milestone(this,event.amount());}
+                    case ROW_DONE->{fx.toast("Material complete!",name,event.item(),0xff9cf0a8);UiSounds.rowDone(this);book.stats.rowsDone++;unsavedStats++;}
+                    case STREAK->{if(event.amount()>=10)fx.toast(String.format(Locale.US,"x%.0f streak!",event.amount()),"You're on a roll",goal.id,0xffff9a4a);}
+                }
+            }
+            hudViews.put(goal.id,HudView.build(catalog,goal,list,grind,context,now,book.locationHints));
+        }
+        activeRemainderMs+=grind.drainActiveMs();
+        if(activeRemainderMs>=1000){book.stats.activeSeconds+=activeRemainderMs/1000;activeRemainderMs%=1000;unsavedStats++;}
+        if(grind.bestStreak()>book.stats.bestStreak){book.stats.bestStreak=grind.bestStreak();unsavedStats++;}
+        badges();
+    }
+    private void badges(){
+        for(Achievements.Badge badge:Achievements.unlock(book.stats,book.achievements)){
+            unsavedStats++;
+            if(book.grindEffects){fx.toast("Achievement: "+badge.name(),badge.description(),badge.icon(),0xffc7a6ff);UiSounds.badge(this);}
+            say("Achievement unlocked: "+badge.name()+" - "+badge.description()+". See /rh achievements.");
+        }
+    }
+    /** Saves counters without touching caches; a full persist() would force every goal to recompute. */
+    private void saveStats(){
+        if(unsavedStats==0||!writable||bookPath==null)return;
+        try{book.write(bookPath);unsavedStats=0;}catch(IOException e){System.err.println("[Recipe Hunter] Could not save grind stats: "+e.getMessage());}
+    }
+    private void achievements(){
+        say("Achievements "+book.achievements.size()+"/"+Achievements.ALL.size()+" | items: "+String.format(Locale.US,"%,d",book.stats.items)+" | best streak: x"+book.stats.bestStreak+" | active: "+book.stats.activeSeconds/60+" min");
+        for(Achievements.Badge badge:Achievements.ALL){boolean owned=book.achievements.contains(badge.id());say((owned?"[x] ":"[ ] ")+badge.name()+" - "+badge.description()+(owned?"":String.format(Locale.US," (%.0f%%)",Math.floor(100*badge.progress().applyAsDouble(book.stats)))));}
+    }
+    private void toggle(String what){
+        switch(what){
+            case "effects"->{book.grindEffects=!book.grindEffects;say("Grind effects (streaks, milestone pops, sounds): "+(book.grindEffects?"On":"Off"));}
+            case "miningsound"->{book.miningSound=!book.miningSound;say("Soft mining sound: "+(book.miningSound?"On":"Off"));}
+            default->{book.locationHints=!book.locationHints;say("Location hints: "+(book.locationHints?"On":"Off"));}
+        }
+        persist();
     }
     private void sackHint(){
         if(menus.sackParsedCount>0){if(!book.sackNoticeSeen){book.sackNoticeSeen=true;persist();}return;}
@@ -119,7 +190,7 @@ public final Celebration celebration=new Celebration();
     public void closeBook(){if(book.animations)open(new BookOpening(this,true));else mc.gui.setScreen(null);}
     public void openHomeContent(){open(new RecipeBookScreen(this,true,"",""));}
     public void removeGoal(Book.Goal g){book.goals.remove(g);if(draft==g)draft=null;hudPlans.remove(g.id);book.last=book.goals.isEmpty()?"":book.goals.getFirst().id;persist();}
-    public void gameRecipe(String id){if(!onHypixel()||mc.getConnection()==null){say("Join Hypixel SkyBlock to open server recipes.");return;}if(!id.matches("[A-Z0-9_;:-]+"))return;mc.gui.setScreen(null);mc.getConnection().sendCommand("viewrecipe "+id);}
+    public void gameRecipe(String id){if(Catalog.isSet(id)){say("A full set is a Recipe Hunter list of its four pieces; SkyBlock has no single recipe for it.");return;}if(!onHypixel()||mc.getConnection()==null){say("Join Hypixel SkyBlock to open server recipes.");return;}if(!id.matches("[A-Z0-9_;:-]+"))return;mc.gui.setScreen(null);mc.getConnection().sendCommand("viewrecipe "+id);}
     public void openBook(){ensureAccount();if(catalog==null){say(error);return;}open(new RecipeBookScreen(this,false,"",""));}
     public void command(String query){
         ensureAccount();if(catalog==null){say(error);return;}String q=query.trim();
@@ -128,9 +199,11 @@ public final Celebration celebration=new Celebration();
         switch(q.toLowerCase(Locale.ROOT)){
             case ""->openHome();
             case "book"->openBook();
-            case "help"->{for(String line:List.of("/rh - all recipes","/rh book - saved recipes","/rh <name> - search recipes","/rh current - active recipe (click to open)","/rh diary - Craft Diary","/rh calc - calculator","/rh gui - move/resize HUD and change pages","/rh settings - appearance settings","/rh save - save last selected recipe","/rh hide | /rh show - toggle last goal","/rh bigger | /rh smaller - book size","/rh sackstatus - Sack diagnostics","/rh resync - discard stale storage observations","/rh status <ITEM_ID> - observed item sources"))say(line);}
+            case "help"->{for(String line:List.of("/rh - all recipes","/rh book - saved recipes","/rh <name> - search recipes","/rh current - active recipe (click to open)","/rh diary - Craft Diary","/rh calc - calculator","/rh gui - move/resize HUD","/rh achievements - grind achievements and stats","/rh effects | /rh miningsound | /rh locations - toggle grind extras","/rh settings - appearance settings","/rh save - save last selected recipe","/rh hide | /rh show - toggle last goal","/rh bigger | /rh smaller - book size","/rh sackstatus - Sack diagnostics","/rh resync - discard stale storage observations","/rh status <ITEM_ID> - observed item sources"))say(line);}
             case "current"->{Book.Goal active=book.active();if(active==null){say("No active recipe. Save and show a goal first.");return;}mc.player.sendSystemMessage(Component.literal("[Recipe Hunter] "+catalog.item(active.id).name+" x"+active.count+"  ").append(Component.literal("[Open recipe]").withStyle(style->style.withColor(0x88cc55).withUnderlined(true).withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/rh open "+active.id)))));}
 
+            case "achievements"->achievements();
+            case "effects","miningsound","locations"->toggle(q.toLowerCase(Locale.ROOT));
             case "diary"->open(new ToolsScreen(this,"Craft Diary"));
             case "calc"->open(new ToolsScreen(this,"Calculator"));
             case "gui"->open(new HudEditor(this));
@@ -165,7 +238,7 @@ public final Celebration celebration=new Celebration();
     public void finishGoal(Book.Goal g){book.finish(g);persist();}
     public void completed(String id,long count){
         Book.Goal g=book.find(id);if(g==null||g.finished)return;UiSounds.craft(this);book.completed.add(id);g.crafted=Math.min(g.count,g.crafted+count);
-        if(g.crafted>=g.count){book.completed.add(id);book.finish(g);hudPlans.remove(id);say("Completed: "+catalog.item(id).name+". You can start this recipe again.");}persist();
+        if(g.crafted>=g.count){book.completed.add(id);book.finish(g);book.stats.goalsDone++;badges();hudPlans.remove(id);say("Completed: "+catalog.item(id).name+". You can start this recipe again.");}persist();
     }
     void tick(){
         if(catalog==null||mc.player==null)return;ensureAccount();ticks++;
@@ -173,12 +246,13 @@ public final Celebration celebration=new Celebration();
             if(ticks%10==0)context=WorldContext.text(mc);
             if(ticks%5==0)menus.tabForge(this);
             ownership.scanPets(mc);ownership.scanChest(mc,context,catalog);menus.tick(this);estimates.tick(this);celebration.tick(this);
-            sackHint();if(ticks%600==0)saveStorage();
+            sackHint();if(ticks%600==0){saveStorage();saveStats();}
         }
         if(nextScreen!=null){Screen s=nextScreen;nextScreen=null;mc.gui.setScreen(s);}
         if(ticks%5==0){
             long now=System.currentTimeMillis();
-            ledger.snapshot("Inventory",ownership.inventory(mc,catalog),now,MaterialLedger.Quality.LIVE);
+            Map<String,Long> carried=ownership.inventory(mc,catalog);collected(carried);
+            ledger.snapshot("Inventory",carried,now,MaterialLedger.Quality.LIVE);
             ledger.snapshot("Ender Chest",menus.ender.totals(),menus.observedAt,MaterialLedger.Quality.LAST_SYNCED);
             ledger.snapshot("Island chests",ownership.storage.totals(),now,MaterialLedger.Quality.LAST_SYNCED);
             ledger.snapshot("Sacks",Map.of(),now,MaterialLedger.Quality.UNKNOWN);
@@ -195,6 +269,7 @@ public final Celebration celebration=new Celebration();
                     progressTrees.putAll(fresh.trees());hudProgress.putAll(fresh.rows());
                     for(Book.Goal goal:book.goals)hudPlans.put(goal.id,plan(goal));
                     hudGrind.clear();
+                    grindRefresh(fresh.rows(),now);
                     for(Book.Goal goal:book.goals){Map<String,String> lines=new HashMap<>();for(var row:fresh.rows().getOrDefault(goal.id,List.of()))if(!row.done())lines.put(row.id(),grind(goal,row.id(),row.remaining()));hudGrind.put(goal.id,lines);}
                 }catch(RuntimeException e){error="Progress unavailable: "+e.getMessage();}
                 refresh.done(pool,menus.revision,ticks);

@@ -78,10 +78,15 @@ public final class RecipeBookScreen extends Screen {
   button("HUD position & size",R,96,COL,()->app.open(new HudEditor(app)));
   button("Sounds: "+(app.book.uiSounds?"On":"Off"),R,124,COL,()->{app.book.uiSounds=!app.book.uiSounds;app.persist();rebuildWidgets();});
   button("Animation: "+(app.book.animations?"On":"Off"),R,152,COL,()->{app.book.animations=!app.book.animations;app.persist();rebuildWidgets();});
-  text("FEATURES",R,198,COL,Theme.INK);
-  button("Recipe Planner  >",R,221,COL,()->{all=true;page=0;rebuildWidgets();});
-  button("Diary  >",R,254,COL,()->app.open(new ToolsScreen(app,"Craft Diary")));
-  button("Calculator  >",R,287,COL,()->app.open(new ToolsScreen(app,"Calculator")));
+  int half=COL/2-2;
+  button("Grind effects: "+(app.book.grindEffects?"On":"Off"),R,180,half,()->{app.book.grindEffects=!app.book.grindEffects;app.persist();rebuildWidgets();});
+  button("Mining sound: "+(app.book.miningSound?"On":"Off"),R+half+4,180,half,()->{app.book.miningSound=!app.book.miningSound;app.persist();rebuildWidgets();});
+  button("Location hints: "+(app.book.locationHints?"On":"Off"),R,208,half,()->{app.book.locationHints=!app.book.locationHints;app.persist();rebuildWidgets();});
+  button("Achievements "+app.book.achievements.size()+"/"+Achievements.ALL.size(),R+half+4,208,half,()->{onClose();app.command("achievements");});
+  text("FEATURES",R,246,COL,Theme.INK);
+  button("Recipe Planner  >",R,263,COL,()->{all=true;page=0;rebuildWidgets();});
+  button("Diary  >",R,294,COL,()->app.open(new ToolsScreen(app,"Craft Diary")));
+  button("Calculator  >",R,325,COL,()->app.open(new ToolsScreen(app,"Calculator")));
  }
  private void detail(){
   if(selected.isEmpty()){text("Select a recipe",R,45,COL,Theme.MUTED);return;}

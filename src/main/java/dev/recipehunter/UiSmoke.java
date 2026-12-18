@@ -61,9 +61,20 @@ public final class UiSmoke {
      if(!journal(app).getValue().equals("Unfinished diary draft"))throw new IllegalStateException("Diary draft lost on navigation");stage=9;ticks=0;
     }else if(stage==9&&ticks>20&&!pending){
      click(app,"Delete");if(!app.book.diary.isEmpty())throw new IllegalStateException("Diary delete failed");
-     app.book=new Book();var forgeGoal=new Book.Goal("TITANIUM_DRILL_3");forgeGoal.materialDisplay="Enchanted";forgeGoal.hudPage=1;forgeGoal.hud=new HudLayout();forgeGoal.hud.x=.5;forgeGoal.hud.y=.5;app.book.goals.add(forgeGoal);
+     app.book=new Book();var forgeGoal=new Book.Goal("TITANIUM_DRILL_3");forgeGoal.hud=new HudLayout();forgeGoal.hud.x=.5;forgeGoal.hud.y=.4;forgeGoal.hud.scale=2;app.book.goals.add(forgeGoal);
      var running=new CraftDiary.Entry();running.id="REFINED_MITHRIL";running.count=5;
      var snapshot=LiveProgress.refresh(app.catalog,app.book,Map.of("TITANIUM_DRILL_2",1L,"ENCHANTED_MITHRIL",160L),List.of(running));app.hudProgress.clear();app.hudProgress.putAll(snapshot.rows());app.progressTrees.clear();app.progressTrees.putAll(snapshot.trees());
+     // Drive the HUD the way live play does: a baseline, then a gain, so the animated state is on screen.
+     long hudNow=System.currentTimeMillis();app.grind.reset();app.fx.reset();
+     var earlier=LiveProgress.refresh(app.catalog,app.book,Map.of("TITANIUM_DRILL_2",1L,"REFINED_DIAMOND",17L,"REFINED_TITANIUM",16L),List.of(running));
+     app.grind.update(forgeGoal.id,earlier.rows().get(forgeGoal.id),hudNow-20_000);
+     var later=LiveProgress.refresh(app.catalog,app.book,Map.of("TITANIUM_DRILL_2",1L,"REFINED_DIAMOND",18L,"REFINED_TITANIUM",16L),List.of(running));
+     app.grind.update(forgeGoal.id,later.rows().get(forgeGoal.id),hudNow-8_000);
+     var latest=LiveProgress.refresh(app.catalog,app.book,Map.of("TITANIUM_DRILL_2",1L,"REFINED_DIAMOND",18L,"ENCHANTED_DIAMOND_BLOCK",1L,"REFINED_TITANIUM",16L),List.of(running));
+     app.grind.update(forgeGoal.id,latest.rows().get(forgeGoal.id),hudNow);
+     app.hudProgress.clear();app.hudProgress.putAll(latest.rows());
+     app.hudViews.put(forgeGoal.id,HudView.build(app.catalog,forgeGoal,latest.rows().get(forgeGoal.id),app.grind,"skyblock\n diamond reserve",hudNow,true));
+     app.fx.gain(forgeGoal.id,"REFINED_DIAMOND","+0.5",System.nanoTime());app.fx.toast("90% of Refined Diamond","Almost there!","REFINED_DIAMOND",0xffffd98a);
      mc.gui.setScreen(new net.minecraft.client.gui.screens.Screen(Component.literal("Forge regression")){
       @Override public void extractRenderState(net.minecraft.client.gui.GuiGraphicsExtractor g,int mx,int my,float dt){g.fill(0,0,g.guiWidth(),g.guiHeight(),0xff20252c);HudPanels.render(app,g,-1,-1,0);}
      });stage=10;ticks=0;

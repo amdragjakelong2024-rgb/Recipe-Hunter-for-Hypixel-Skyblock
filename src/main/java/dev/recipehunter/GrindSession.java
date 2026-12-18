@@ -34,14 +34,20 @@ public final class GrindSession {
  private static String key(String goal,String item){return goal+"|"+item;}
 
  /** Feed the rows of one goal after each recompute. Returns what just happened. */
- public List<Event> update(String goal,List<MaterialProgress.Row> rows,long now){
+ public List<Event> update(String goal,List<MaterialProgress.Row> rows,long now){return update(goal,rows,now,false);}
+ /**
+  * @param quiet take the rows as a new baseline without events: used while a storage menu is
+  *        open, where a count jumping up means "the mod just learned it", not "the player collected it".
+  */
+ public List<Event> update(String goal,List<MaterialProgress.Row> rows,long now,boolean quiet){
   List<Event> events=new ArrayList<>();Set<String> present=new HashSet<>();boolean gained=false;
   for(MaterialProgress.Row row:rows){
    String key=key(goal,row.id());present.add(key);
    Track track=tracks.get(key);double value=row.equivalent();
-   if(track==null||track.total!=row.total()){
+   if(track==null||track.total!=row.total()||quiet){
     // First sight, or the goal quantity changed: this is a baseline, never a gain.
-    track=new Track();track.value=value;track.total=row.total();track.milestone=milestone(row.fraction());
+    long keptGain=track!=null&&quiet?track.lastGainAt:0;
+    track=new Track();track.value=value;track.total=row.total();track.milestone=milestone(row.fraction());track.lastGainAt=keptGain;
     track.samples.add(new double[]{now,value});tracks.put(key,track);continue;
    }
    double delta=value-track.value;

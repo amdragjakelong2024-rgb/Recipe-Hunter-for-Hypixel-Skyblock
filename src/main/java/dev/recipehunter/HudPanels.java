@@ -1,40 +1,166 @@
 package dev.recipehunter;
-import java.util.*;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-public final class HudPanels {
- public static final int PER_PAGE=7;
- public static int pages(RecipeHunter app,Book.Goal goal){var rows=app.hudProgress.get(goal.id);return rows==null?1:Math.max(1,(rows.size()+PER_PAGE-1)/PER_PAGE);}
- public static boolean pageClick(RecipeHunter app,Book.Goal goal,double mx,double my,int w,int h){var l=goal.hud;double x=(mx-l.left(w,h))/l.scale(w,h),y=(my-l.top(w,h))/l.scale(w,h);if(y<HudLayout.HEIGHT-21||y>=HudLayout.HEIGHT-2)return false;int delta=x>=6&&x<=31?-1:x>=HudLayout.WIDTH-31&&x<=HudLayout.WIDTH-6?1:0;if(delta==0)return false;int next=BookViewport.page(goal.hudPage,delta,pages(app,goal));if(next!=goal.hudPage){goal.hudPage=next;app.persist();}return true;}
- public static HudLayout layout(RecipeHunter app,Book.Goal goal,int index,int w,int h){if(goal.hud==null){goal.hud=new HudLayout();goal.hud.scale=app.book.hudScale;goal.hud.move(w-HudLayout.WIDTH*goal.hud.scale-8-(index/Math.max(1,(int)(h/(HudLayout.HEIGHT*goal.hud.scale+8))))*(HudLayout.WIDTH*goal.hud.scale+8),12+(index%Math.max(1,(int)(h/(HudLayout.HEIGHT*goal.hud.scale+8))))*(HudLayout.HEIGHT*goal.hud.scale+8),w,h);}return goal.hud;}
- private static long forging(RecipeProgress.Node node){if(node==null)return 0;if(node.acquisition!=null)node=node.acquisition;long count=node.queuedForge;for(var child:node.children)count+=forging(child);return count;}
- public static void render(RecipeHunter app,GuiGraphicsExtractor g,int mx,int my,long pageClock){
-  int index=0;for(Book.Goal goal:app.book.goals)if(goal.visible)renderGoal(app,g,mx,my,goal,index++);
- }
- private static void renderGoal(RecipeHunter app,GuiGraphicsExtractor g,int mx,int my,Book.Goal goal,int index){
-  HudLayout l=layout(app,goal,index,g.guiWidth(),g.guiHeight());float scale=(float)l.scale(g.guiWidth(),g.guiHeight());int x=l.left(g.guiWidth(),g.guiHeight()),y=l.top(g.guiWidth(),g.guiHeight());
-  g.pose().pushMatrix();g.pose().translate(x,y);g.pose().scale(scale,scale);
-  g.fill(0,0,HudLayout.WIDTH,HudLayout.HEIGHT,0xeeeadbb5);g.outline(0,0,HudLayout.WIDTH,HudLayout.HEIGHT,0xff6c472a);g.fill(1,1,HudLayout.WIDTH-1,20,0xff4d3924);
-  g.item(Icons.stack(app,goal.id),3,2);g.text(app.mc.font,app.trim(app.catalog.item(goal.id).name,HudLayout.WIDTH-25),23,6,0xffd4ed85,true);
-  List<MaterialProgress.Row> rows=app.hudProgress.get(goal.id);int pages=rows==null?1:Math.max(1,(rows.size()+PER_PAGE-1)/PER_PAGE),page=Math.clamp(goal.hudPage,0,pages-1);
-  if(rows==null)g.text(app.mc.font,"Loading...",7,28,Theme.INK,false);
-  else if(rows.isEmpty())g.text(app.mc.font,"Materials covered; check crafting/Forge",7,28,0xff406820,false);
-  else for(int i=page*PER_PAGE;i<Math.min(page*PER_PAGE+PER_PAGE,rows.size());i++){
-   var row=rows.get(i);int top=25+(i-page*PER_PAGE)*36;g.item(Icons.stack(app,row.id()),5,top);
-   g.text(app.mc.font,app.trim(app.catalog.item(row.id()).name,HudLayout.WIDTH-31),26,top,row.done()?0xff396920:Theme.INK,false);
-   String extra=GrindUnits.amount(row.equivalent())+String.format(Locale.US," / %,d",row.total());
-   if(row.inForge()>0)extra=String.format(Locale.US,"%,.0f + %,.0f in Forge / %,d",row.equivalent(),row.inForge(),row.total());
-   else if(row.reserved()>0)extra+=" | "+(row.forge()>0?"Forge: ":"Planned: ")+String.format(Locale.US,"%.0f",row.reserved());
 
-   g.text(app.mc.font,app.trim(extra,HudLayout.WIDTH-93),26,top+11,Theme.MUTED,false);
-   g.text(app.mc.font,row.percent(),HudLayout.WIDTH-64,top+11,row.done()?0xff396920:Theme.INK,false);
-   String grind=app.hudGrind.getOrDefault(goal.id,Map.of()).getOrDefault(row.id(),"");
-   g.text(app.mc.font,app.trim(row.done()?"Done":grind.isEmpty()?row.needed():"Grind: "+grind,HudLayout.WIDTH-34),26,top+22,row.done()?0xff396920:Theme.MUTED,false);
-   g.fill(26,top+32,HudLayout.WIDTH-8,top+34,0xffb5a477);if(row.inForge()>0)g.fill(26,top+32,26+(int)((HudLayout.WIDTH-34)*row.forgeFraction()),top+34,0xffd69d3a);g.fill(26,top+32,26+(int)((HudLayout.WIDTH-34)*row.fraction()),top+34,0xff72a32b);
-  }
-  int footer=HudLayout.HEIGHT-21;long forging=forging(app.progressTrees.get(goal.id));if(forging>0)g.text(app.mc.font,"Forge: "+forging,38,footer+5,Theme.INK,false);
-  g.fill(6,footer,31,footer+18,page>0?0xffc4a477:0xffdac9a5);g.outline(6,footer,25,18,0xff977248);g.text(app.mc.font,"<",15,footer+5,page>0?Theme.INK:Theme.MUTED,false);
-  g.fill(HudLayout.WIDTH-31,footer,HudLayout.WIDTH-6,footer+18,page+1<pages?0xffc4a477:0xffdac9a5);g.outline(HudLayout.WIDTH-31,footer,25,18,0xff977248);g.text(app.mc.font,">",HudLayout.WIDTH-22,footer+5,page+1<pages?Theme.INK:Theme.MUTED,false);
-  g.text(app.mc.font,(page+1)+" / "+pages,HudLayout.WIDTH/2-14,footer+5,Theme.MUTED,false);g.pose().popMatrix();
-  if(mx>=x&&mx<x+HudLayout.WIDTH*scale&&my>=y&&my<y+20*scale)RecipePreview.render(app,g,goal.id,goal,mx,my);
+import java.util.*;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.world.item.ItemStack;
+
+/**
+ * Draws the grind HUD. All numbers and wording come ready-made from
+ * {@link HudView}; this class only places them and animates with the clock.
+ * Per frame it allocates nothing while the HUD is still, and one short string
+ * while a counter is gliding.
+ */
+public final class HudPanels {
+ private HudPanels(){}
+ private static final int W=HudLayout.WIDTH;
+ private static final int PANEL=0xe6171219,HEADER=0xff241c26,EDGE=0xff5a4630,TRACK=0xff2e2530;
+ private static final int GOLD=0xffffd98a,TEXT=0xffe8e0d0,SOFT=0xffa79c8c,GREEN=0xff9cf0a8,FILL_TOP=0xff8be05a,FILL_BOTTOM=0xff4f9f2c,FORGE=0xffd69d3a;
+
+ // Icons are item stacks built from catalogue data; building one scans the inventory, so keep them.
+ private static final Map<String,ItemStack> ICONS=new HashMap<>();private static long iconsBuiltAt;
+ private static ItemStack icon(RecipeHunter app,String id){
+  long now=System.nanoTime();
+  if(now-iconsBuiltAt>15_000_000_000L){ICONS.clear();iconsBuiltAt=now;}
+  return ICONS.computeIfAbsent(id,key->Icons.stack(app,key));
  }
+ // The gliding counter is re-worded only when the shown tenth changes.
+ private static final Map<String,String[]> COUNTS=new HashMap<>();
+ private static String count(String key,double shown,long total){
+  long tenths=(long)Math.floor(shown*10+1e-6);String stamp=tenths+"/"+total;
+  String[] cached=COUNTS.get(key);
+  if(cached!=null&&cached[0].equals(stamp))return cached[1];
+  String text=GrindUnits.amount(shown)+String.format(Locale.US," / %,d",total);
+  COUNTS.put(key,new String[]{stamp,text});return text;
+ }
+ private static final String[] PERCENT=new String[1001];
+ private static String percent(double fraction){
+  int tenths=(int)Math.clamp(Math.floor(fraction*1000+1e-6),0,1000);
+  String cached=PERCENT[tenths];
+  if(cached==null)PERCENT[tenths]=cached=tenths%10==0||tenths>=1000?(tenths/10)+"%":String.format(Locale.US,"%.1f%%",tenths/10.0);
+  return cached;
+ }
+
+ /** The HUD shows everything on one panel; these stay for the editor and inventory handlers. */
+ public static int pages(RecipeHunter app,Book.Goal goal){return 1;}
+ public static boolean pageClick(RecipeHunter app,Book.Goal goal,double mx,double my,int w,int h){return false;}
+ public static HudLayout layout(RecipeHunter app,Book.Goal goal,int index,int w,int h){
+  if(goal.hud==null){
+   goal.hud=new HudLayout();goal.hud.scale=app.book.hudScale;double s=goal.hud.scale;
+   int perColumn=Math.max(1,(int)(h/(HudLayout.HEIGHT*s+8)));
+   goal.hud.move(w-W*s-8-(index/perColumn)*(W*s+8),12+(index%perColumn)*(HudLayout.HEIGHT*s+8),w,h);
+  }
+  return goal.hud;
+ }
+ static int height(HudView view){
+  if(view==null)return 44;
+  int h=24+(view.focus()==null?30:70);
+  if(!view.others().isEmpty())h+=5+view.others().size()*11;
+  if(view.done()>0||view.hidden()>0)h+=12;
+  if(!view.place().isEmpty())h+=12;
+  return h+4;
+ }
+
+ public static void render(RecipeHunter app,GuiGraphicsExtractor g,int mx,int my,long pageClock){
+  long nanos=System.nanoTime();int index=0;
+  for(Book.Goal goal:app.book.goals)if(goal.visible)panel(app,g,mx,my,goal,index++,nanos);
+  toast(app,g,nanos);
+ }
+
+ private static void panel(RecipeHunter app,GuiGraphicsExtractor g,int mx,int my,Book.Goal goal,int index,long nanos){
+  HudLayout l=layout(app,goal,index,g.guiWidth(),g.guiHeight());float scale=(float)l.scale(g.guiWidth(),g.guiHeight());
+  int x=l.left(g.guiWidth(),g.guiHeight()),y=l.top(g.guiWidth(),g.guiHeight());
+  HudView view=app.hudViews.get(goal.id);Font font=app.mc.font;HudFx fx=app.fx;int h=height(view);
+  g.pose().pushMatrix();g.pose().translate(x,y);g.pose().scale(scale,scale);
+  g.fill(0,0,W,h,PANEL);g.fill(1,1,W-1,19,HEADER);g.outline(0,0,W,h,EDGE);
+  g.item(icon(app,goal.id),3,2);
+  if(view==null){
+   g.text(font,app.trim(app.catalog.item(goal.id).name,W-30),23,6,GOLD,true);g.text(font,"Loading...",7,28,SOFT,false);
+   g.pose().popMatrix();return;
+  }
+  double overall=fx.glide(goal.id+"|#overall").at(view.overall(),nanos);
+  String total=percent(overall);int totalWidth=font.width(total);
+  g.text(font,app.trim(view.title(),W-34-totalWidth),23,6,GOLD,true);g.text(font,total,W-6-totalWidth,6,GREEN,true);
+  g.fill(1,19,W-1,22,TRACK);g.fill(1,19,1+(int)((W-2)*overall),22,FILL_TOP);
+  int row=26;
+  if(view.focus()==null){
+   g.text(font,"All materials ready!",7,row+2,GREEN,true);
+   g.text(font,"Craft it, then press Finish in /rh",7,row+14,SOFT,false);
+   row+=30;
+  }else row=focus(app,g,font,fx,goal,view.focus(),row,nanos);
+  if(!view.others().isEmpty()){
+   g.fill(6,row+1,W-6,row+2,0x33ffffff);row+=5;
+   for(HudView.Line line:view.others()){
+    int countWidth=font.width(line.count());
+    g.fill(6,row+3,9,row+6,line.fraction()>0?FILL_TOP:0xff6b6270);
+    g.text(font,app.trim(line.name(),W-26-countWidth),13,row,TEXT,false);
+    g.text(font,line.count(),W-6-countWidth,row,SOFT,false);
+    row+=11;
+   }
+  }
+  if(view.done()>0||view.hidden()>0){
+   int at=7;
+   if(view.done()>0){String done=view.done()+" done";g.text(font,done,at,row+1,GREEN,false);at+=font.width(done)+8;}
+   if(view.hidden()>0)g.text(font,"+"+view.hidden()+" more in /rh",at,row+1,SOFT,false);
+   row+=12;
+  }
+  if(!view.place().isEmpty())g.text(font,app.trim((view.here()?"\u00bb You are here: ":"\u00bb Best at: ")+view.place(),W-12),7,row+1,view.here()?GREEN:GOLD,false);
+  g.pose().popMatrix();
+  if(mx>=x&&mx<x+W*scale&&my>=y&&my<y+20*scale)RecipePreview.render(app,g,goal.id,goal,mx,my);
+ }
+
+ /** The material being collected right now: big counter, animated bar, what to grind, pace. */
+ private static int focus(RecipeHunter app,GuiGraphicsExtractor g,Font font,HudFx fx,Book.Goal goal,HudView.Focus focus,int top,long nanos){
+  long now=System.currentTimeMillis();float flash=fx.flash(goal.id,focus.id(),nanos);
+  if(flash>0)g.fill(1,top-2,W-1,top+66,HudFx.alpha(GREEN,.13f*flash));
+  g.text(font,"NOW GRINDING",7,top,0xff7fd69a,false);
+  int streak=app.grind.streak(now);
+  if(streak>=2){
+   String text="x"+streak+" streak";float bump=fx.streakBump(nanos),life=(float)app.grind.streakLife(now);
+   int color=HudFx.mix(0xff8a7f72,HudFx.mix(GOLD,0xffff9a4a,Math.min(1f,streak/40f)),.35f+.65f*life),width=font.width(text);
+   if(bump>0){
+    float s=1+.35f*bump;g.pose().pushMatrix();g.pose().translate(W-7-width/2f,top+4);g.pose().scale(s,s);g.text(font,text,-width/2,-4,color,true);g.pose().popMatrix();
+   }else g.text(font,text,W-7-width,top,color,true);
+  }
+  g.item(icon(app,focus.id()),5,top+11);
+  g.text(font,app.trim(focus.name(),W-32),26,top+11,0xffffffff,true);
+  HudFx.Glide glide=fx.glide(goal.id+"|"+focus.id());double shown=glide.at(focus.equivalent(),nanos);
+  double fraction=focus.total()<=0?1:Math.clamp(shown/focus.total(),0,1);
+  g.text(font,count(goal.id,shown,focus.total()),26,top+22,TEXT,false);
+  String percent=percent(fraction);g.text(font,percent,W-7-font.width(percent),top+22,GREEN,false);
+  int left=7,right=W-7,barTop=top+34,barBottom=top+41,fill=left+(int)((right-left)*fraction);
+  g.fill(left,barTop,right,barBottom,TRACK);
+  if(focus.forgeFraction()>fraction)g.fill(fill,barTop,left+(int)((right-left)*Math.clamp(focus.forgeFraction(),0,1)),barBottom,FORGE);
+  if(fill>left){
+   g.fillGradient(left,barTop,fill,barBottom,FILL_TOP,FILL_BOTTOM);
+   if(flash>0||glide.moving()){
+    // A highlight sweeps across the filled part while the number is climbing.
+    int span=Math.max(1,fill-left),sweep=left+(int)((nanos/4_000_000L)%(span+24))-12;
+    int from=Math.max(left,sweep),to=Math.min(fill,sweep+12);
+    if(to>from)g.fill(from,barTop,to,barBottom,HudFx.alpha(0xffffffff,.38f*Math.max(flash,.5f)));
+    g.fill(Math.max(left,fill-1),barTop-1,Math.min(right,fill+1),barBottom+1,0xffeaffd0);
+   }
+  }
+  g.text(font,app.trim(focus.detail(),W-14),7,top+45,GOLD,false);
+  if(!focus.pace().isEmpty())g.text(font,app.trim(focus.pace(),W-14),7,top+56,SOFT,false);
+  for(HudFx.Pop pop:fx.pops(nanos)){
+   if(!pop.goal().equals(goal.id))continue;
+   float t=(nanos-pop.bornNanos())/(float)HudFx.POP_NANOS;int width=font.width(pop.text());
+   g.text(font,pop.text(),W-10-width,top+22-(int)(18*HudFx.easeOut(t)),HudFx.alpha(pop.color(),1-t*t),true);
+  }
+  return top+70;
+ }
+
+ /** Milestone and achievement banner, sliding in from the top of the screen. */
+ private static void toast(RecipeHunter app,GuiGraphicsExtractor g,long nanos){
+  HudFx.Toast toast=app.fx.toast(nanos);if(toast==null)return;
+  float age=(nanos-toast.bornNanos())/1e9f,life=HudFx.TOAST_NANOS/1e9f;
+  float in=HudFx.easeBack(age/.35f),out=HudFx.easeOut((age-(life-.4f))/.4f);
+  Font font=app.mc.font;int w=Math.max(170,Math.max(font.width(toast.title()),font.width(toast.subtitle()))+38),h=30;
+  int x=(g.guiWidth()-w)/2,y=Math.round(-h+(h+8)*in-(h+12)*out);
+  g.fill(x,y,x+w,y+h,0xf0171219);g.outline(x,y,w,h,toast.color());g.fill(x+1,y+1,x+w-1,y+2,HudFx.alpha(toast.color(),.5f));
+  if(!toast.iconId().isEmpty())g.item(icon(app,toast.iconId()),x+7,y+7);
+  g.text(font,toast.title(),x+30,y+5,toast.color(),true);g.text(font,toast.subtitle(),x+30,y+17,TEXT,false);
+ }
+ public static void forget(){ICONS.clear();COUNTS.clear();}
 }
