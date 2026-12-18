@@ -104,7 +104,7 @@ public final class HudPanels {
    if(view.hidden()>0)g.text(font,"+"+view.hidden()+" more in /rh",at,row+1,SOFT,false);
    row+=12;
   }
-  if(!view.place().isEmpty())g.text(font,app.trim((view.here()?"\u00bb You are here: ":"\u00bb Best at: ")+view.place(),W-12),7,row+1,view.here()?GREEN:GOLD,false);
+  if(!view.place().isEmpty())g.text(font,app.trim((view.here()?"\u00bb Here: ":"\u00bb Go to: ")+view.place(),W-12),7,row+1,view.here()?GREEN:GOLD,false);
   g.pose().popMatrix();
   if(mx>=x&&mx<x+W*scale&&my>=y&&my<y+20*scale)RecipePreview.render(app,g,goal.id,goal,mx,my);
  }

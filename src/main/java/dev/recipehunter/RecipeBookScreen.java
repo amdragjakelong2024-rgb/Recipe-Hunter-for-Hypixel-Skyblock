@@ -17,6 +17,10 @@ public final class RecipeBookScreen extends Screen {
  private record Entry(Book.Goal goal,int x,int y,int width){}
  private final List<int[]> cards=new ArrayList<>();private final List<MaterialView> materialViews=new ArrayList<>();
  private record MaterialView(int index,int y){}
+ /** Item whose recipe preview was clicked open; "" when none. */
+ private String pinned="";private long pinnedAt;
+ /** Opens the pinned recipe preview, as a click on that item's icon does. */
+ void pin(String id){pinned=id;pinnedAt=System.nanoTime()-1_000_000_000L;}
  /** Material rows per page on the recipe page. */
  private static final int ROWS=4;
  private record ItemIcon(String id,int x,int y,long count){ItemIcon(String id,int x,int y){this(id,x,y,0);}}
@@ -111,9 +115,13 @@ public final class RecipeBookScreen extends Screen {
   if(!item.routes.isEmpty()){
    Catalog.Route route=item.routes.get(Math.floorMod(goal.choices.getOrDefault(item.id,0),item.routes.size()));
    if(!route.slots.isEmpty())for(int i=0;i<route.slots.size()&&i<9;i++){int sx=R+i%3*19,sy=340+i/3*18;gridCells.add(new int[]{sx,sy});var slot=route.slots.get(i);if(slot!=null)icons.add(new ItemIcon(slot.id,sx,sy,slot.count));}
+   else if("set".equals(route.type)){text("FULL SET",R,345,100,Theme.MUTED);text("4 pieces",R,360,100,Theme.MUTED);}
    else {text(route.type.toUpperCase(Locale.ROOT),R,345,100,Theme.MUTED);text("Output: "+route.count,R,360,100,Theme.MUTED);}
    text(">",R+66,365,16,Theme.INK);icons.add(new ItemIcon(item.id,R+84,359,route.count));
    if(item.routes.size()>1)button("Route "+(Math.floorMod(goal.choices.getOrDefault(item.id,0),item.routes.size())+1),R+127,354,90,()->{goal.choices.merge(item.id,1,Integer::sum);app.persist();flip();});
+   // Armor: this piece alone, or jump to the whole set as one goal.
+   String set=app.catalog.setOf(item.id);
+   if(!set.isEmpty())button("Full set >",R+222,354,84,()->{selected=set;materialPage=0;rebuildWidgets();});
   }else text("Acquired directly",R,351,COL,Theme.MUTED);
   if(app.book.find(goal.id)==null)button("Save as Goal",R+60,395,186,()->{app.save(goal);rebuildWidgets();});
   else {
@@ -131,9 +139,15 @@ public final class RecipeBookScreen extends Screen {
   if(refreshSearch){int cursor=search.getCursorPosition();boolean focused=search.isFocused();refreshSearch=false;rebuildWidgets();if(focused){setFocused(search);search.setCursorPosition(Math.min(cursor,search.getValue().length()));}}
  }
  @Override public boolean mouseClicked(MouseButtonEvent e,boolean twice){
+  // A pinned preview owns the next click: any button closes it, the right one also asks SkyBlock for the recipe.
+  if(!pinned.isEmpty()){String id=pinned;pinned="";if(e.button()==1)app.gameRecipe(id);return true;}
   if(super.mouseClicked(e,twice))return true;
   double x=viewport.localX(e.x()),y=viewport.localY(e.y());
-  for(var icon:icons)if(x>=icon.x&&x<icon.x+18&&y>=icon.y&&y<icon.y+18){app.gameRecipe(icon.id);return true;}return false;
+  for(var icon:icons)if(x>=icon.x&&x<icon.x+18&&y>=icon.y&&y<icon.y+18){
+   if(e.button()==1)app.gameRecipe(icon.id);else{pinned=icon.id;pinnedAt=System.nanoTime();UiSounds.page(app);}
+   return true;
+  }
+  return false;
  }
  @Override public boolean mouseScrolled(double x,double y,double sx,double sy){
   if(x>=viewport.x(L)&&x<=viewport.x(L+COL)&&y>=viewport.y(140)&&y<=viewport.y(385)){listPage(sy<0?1:-1);return true;}
@@ -150,7 +164,10 @@ public final class RecipeBookScreen extends Screen {
   for(var card:cards){g.fill(card[0],card[1],card[0]+card[2],card[1]+card[3],card[4]==1?0x557c4e20:0x15774c24);g.outline(card[0],card[1],card[2],card[3],card[4]==1?0xfff2dfb2:0x487c5b32);g.fill(card[0]+3,card[1]+3,card[0]+25,card[1]+33,0x33795a30);}
   for(var t:texts)g.text(font,app.trim(t.text,t.width),t.x,t.y,t.color,false);
   if(!selected.isEmpty()){
-   var goal=app.goal(selected);var tree=app.tree(goal);g.fill(R+24,50,R+COL,56,0xffaa9a7e);g.fill(R+24,50,R+24+(int)((COL-24)*tree.fraction()),56,0xff4b9a24);
+   var goal=app.goal(selected);var tree=app.tree(goal);
+   // Average of the material rows: one missing material no longer shows the whole goal as 0%.
+   double overall=MaterialProgress.overall(new RecipeProgress(app.catalog).displayed(tree,goal).stream().map(RecipeProgress.Node::row).toList());
+   g.fill(R+24,50,R+COL,56,0xffaa9a7e);g.fill(R+24,50,R+24+(int)((COL-24)*overall),56,0xff4b9a24);
    List<RecipeProgress.Node> nodes;if(treeMode){nodes=new ArrayList<>();for(var child:tree.children)treeRows(child,goal,nodes);}else nodes=new RecipeProgress(app.catalog).displayed(tree,goal);
    for(var view:materialViews)if(view.index<nodes.size()){
     var node=nodes.get(view.index);int y=view.y;
@@ -175,6 +192,7 @@ public final class RecipeBookScreen extends Screen {
   for(int i=0;i<brand.length();i++){String letter=brand.substring(i,i+1);double glow=(Math.sin(phase-i*.55)+1)/2;int color=0xff000000|((int)(205+50*glow)<<16)|((int)(146+95*glow)<<8)|(int)(57+125*glow);g.text(font,letter,bx,0,color,true);bx+=font.width(letter);}
   g.pose().popMatrix();
   super.extractRenderState(g,mx,my,dt);
-  for(var icon:icons)if(lx>=icon.x&&lx<icon.x+18&&ly>=icon.y&&ly<icon.y+18)RecipePreview.render(app,g,icon.id,selected.isEmpty()?null:app.goal(selected),mx,my);
+  if(pinned.isEmpty()){for(var icon:icons)if(lx>=icon.x&&lx<icon.x+18&&ly>=icon.y&&ly<icon.y+18)RecipePreview.render(app,g,icon.id,selected.isEmpty()?null:app.goal(selected),mx,my);}
+  else RecipePreview.pinned(app,g,pinned,selected.isEmpty()?null:app.goal(selected),System.nanoTime()-pinnedAt);
  }
 }

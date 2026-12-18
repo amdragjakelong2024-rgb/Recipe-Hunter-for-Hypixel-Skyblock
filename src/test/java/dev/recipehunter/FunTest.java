@@ -79,10 +79,10 @@ final class FunTest {
 
   // --- Location hints ---
   Map<String,Integer> none=Map.of();
-  same(Locations.forItem(c,"REFINED_DIAMOND",none).name(),"Deep Caverns - Diamond Reserve / Obsidian Sanctuary","refined diamond points at diamonds");
-  same(Locations.forItem(c,"ENCHANTED_DIAMOND_BLOCK",none).name(),"Deep Caverns - Diamond Reserve / Obsidian Sanctuary","enchanted block");
+  same(Locations.forItem(c,"REFINED_DIAMOND",none).name(),"Deep Caverns - Diamond Reserve","refined diamond points at diamonds");
+  same(Locations.forItem(c,"ENCHANTED_DIAMOND_BLOCK",none).name(),"Deep Caverns - Diamond Reserve","enchanted block");
   same(Locations.forItem(c,"REFINED_TITANIUM",none).name(),"Dwarven Mines","titanium");
-  same(Locations.forItem(c,"ENCHANTED_IRON_BLOCK",none).name(),"Gold Mine / Deep Caverns - Gunpowder Mines","iron");
+  same(Locations.forItem(c,"ENCHANTED_IRON_BLOCK",none).name(),"Gold Mine or Gunpowder Mines","iron");
   same(Locations.forItem(c,"PERFECT_JADE_GEM",none).name(),"Crystal Hollows - Mithril Deposits","gemstone tier does not matter");
   same(Locations.forItem(c,"FINE_RUBY_GEM",none).name(),"Crystal Hollows","ruby");
   PlannerTest.check(Locations.forItem(c,"PLASMA",none)==null,"no hint when the mod has nothing honest to say");

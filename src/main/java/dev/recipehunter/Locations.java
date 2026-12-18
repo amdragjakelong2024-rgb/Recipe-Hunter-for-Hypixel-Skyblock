@@ -17,18 +17,18 @@ public final class Locations {
 
  private static final Place DWARVEN=place("Dwarven Mines","dwarven mines");
  private static final Place HOLLOWS=place("Crystal Hollows","crystal hollows");
- private static final Place GLACITE=place("Glacite Tunnels (Dwarven Base Camp)","glacite tunnels","glacite mineshafts","dwarven base camp","glacite lake","fossil research");
+ private static final Place GLACITE=place("Glacite Tunnels","glacite tunnels","glacite mineshafts","dwarven base camp","glacite lake","fossil research");
  private static final Map<String,Place> BY_BASE=new LinkedHashMap<>();
  private static final Map<String,Place> BY_GEM=new LinkedHashMap<>();
  static{
-  BY_BASE.put("COBBLESTONE",place("Your island (cobblestone generator)","your island","private island"));
-  BY_BASE.put("COAL",place("Gold Mine / Deep Caverns - Gunpowder Mines","gold mine","coal mine","gunpowder mines"));
-  BY_BASE.put("IRON",place("Gold Mine / Deep Caverns - Gunpowder Mines","gold mine","gunpowder mines"));
-  BY_BASE.put("GOLD",place("Gold Mine / Deep Caverns - Gunpowder Mines","gold mine","gunpowder mines"));
+  BY_BASE.put("COBBLESTONE",place("Your island","your island","private island"));
+  BY_BASE.put("COAL",place("Gold Mine or Gunpowder Mines","gold mine","coal mine","gunpowder mines"));
+  BY_BASE.put("IRON",place("Gold Mine or Gunpowder Mines","gold mine","gunpowder mines"));
+  BY_BASE.put("GOLD",place("Gold Mine or Gunpowder Mines","gold mine","gunpowder mines"));
   BY_BASE.put("LAPIS",place("Deep Caverns - Lapis Quarry","lapis quarry"));
   BY_BASE.put("REDSTONE",place("Deep Caverns - Pigmen's Den","pigmen's den","pigman's den"));
   BY_BASE.put("EMERALD",place("Deep Caverns - Slimehill","slimehill"));
-  BY_BASE.put("DIAMOND",place("Deep Caverns - Diamond Reserve / Obsidian Sanctuary","diamond reserve","obsidian sanctuary"));
+  BY_BASE.put("DIAMOND",place("Deep Caverns - Diamond Reserve","diamond reserve","obsidian sanctuary"));
   BY_BASE.put("OBSIDIAN",place("Deep Caverns - Obsidian Sanctuary","obsidian sanctuary"));
   BY_BASE.put("MITHRIL",DWARVEN);BY_BASE.put("TITANIUM",DWARVEN);
   BY_BASE.put("HARD_STONE",HOLLOWS);
@@ -45,7 +45,7 @@ public final class Locations {
   BY_GEM.put("AMBER",place("Crystal Hollows - Goblin Holdout","goblin holdout","goblin queen's den"));
   BY_GEM.put("SAPPHIRE",place("Crystal Hollows - Precursor Remnants","precursor remnants","lost precursor city"));
   BY_GEM.put("TOPAZ",place("Crystal Hollows - Magma Fields","magma fields","khazad-dum"));
-  BY_GEM.put("JASPER",place("Crystal Hollows - Magma Fields (rare veins)","magma fields"));
+  BY_GEM.put("JASPER",place("Crystal Hollows - Magma Fields","magma fields"));
   BY_GEM.put("OPAL",place("Crimson Isle","crimson isle"));
   for(String gem:List.of("AQUAMARINE","CITRINE","ONYX","PERIDOT"))BY_GEM.put(gem,GLACITE);
  }

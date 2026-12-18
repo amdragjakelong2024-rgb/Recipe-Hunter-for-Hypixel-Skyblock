@@ -79,11 +79,21 @@ public final class UiSmoke {
       @Override public void extractRenderState(net.minecraft.client.gui.GuiGraphicsExtractor g,int mx,int my,float dt){g.fill(0,0,g.guiWidth(),g.guiHeight(),0xff20252c);HudPanels.render(app,g,-1,-1,0);}
      });stage=10;ticks=0;
     }else if(stage==10&&ticks>30&&!pending){capture(app,"forge-hud.png");stage=11;ticks=0;
-    }else if(stage==11&&ticks>20&&!pending){
-     if(!failure.isEmpty())throw new IllegalStateException(failure);Path out=Path.of("ui-smoke");Files.createDirectories(out);Files.writeString(out.resolve("PASS.txt"),"Native Minecraft UI rendered. Search click/type/focus; Finish/Reset recipe; diary click/type/save/edit/check/delete/draft retention; raw/modern/legacy item identity and live counter checks passed. No Hypixel connection.\n");mc.stop();stage=12;
+    }else if(stage==11&&ticks>10&&!pending){BookOpening.freeze=.2;mc.gui.setScreen(new BookOpening(app));stage=12;ticks=0;
+    }else if(stage==12&&ticks>10&&!pending){capture(app,"opening-1-closed.png");stage=13;ticks=0;
+    }else if(stage==13&&ticks>10&&!pending){BookOpening.freeze=.55;stage=14;ticks=0;
+    }else if(stage==14&&ticks>10&&!pending){capture(app,"opening-2-cover-turning.png");stage=15;ticks=0;
+    }else if(stage==15&&ticks>10&&!pending){BookOpening.freeze=.85;stage=16;ticks=0;
+    }else if(stage==16&&ticks>10&&!pending){capture(app,"opening-3-page-falling.png");stage=17;ticks=0;
+    }else if(stage==17&&ticks>10&&!pending){BookOpening.freeze=-1;var book=new RecipeBookScreen(app,true,"","TITANIUM_DRILL_3");mc.gui.setScreen(book);book.pin("MITHRIL_PLATE");stage=18;ticks=0;
+    }else if(stage==18&&ticks>20&&!pending){capture(app,"recipe-preview-pinned.png");stage=19;ticks=0;
+    }else if(stage==19&&ticks>10&&!pending){var sets=new RecipeBookScreen(app,true,"","ARMOR_SET_HARDENED_DIAMOND");mc.gui.setScreen(sets);stage=20;ticks=0;
+    }else if(stage==20&&ticks>20&&!pending){capture(app,"armor-set.png");stage=21;ticks=0;
+    }else if(stage==21&&ticks>20&&!pending){
+     if(!failure.isEmpty())throw new IllegalStateException(failure);Path out=Path.of("ui-smoke");Files.createDirectories(out);Files.writeString(out.resolve("PASS.txt"),"Native Minecraft UI rendered. Search click/type/focus; Finish/Reset recipe; diary click/type/save/edit/check/delete/draft retention; raw/modern/legacy item identity and live counter checks passed. No Hypixel connection.\n");mc.stop();stage=99;
     }
-    if(ticks>1200&&stage<12)throw new IllegalStateException("UI smoke timed out at stage "+stage);
-   }catch(Throwable e){failure=e.toString();try{Files.createDirectories(Path.of("ui-smoke"));Files.writeString(Path.of("ui-smoke/FAIL.txt"),failure);}catch(Exception ignored){}e.printStackTrace();mc.stop();stage=12;}
+    if(ticks>2400&&stage<99)throw new IllegalStateException("UI smoke timed out at stage "+stage);
+   }catch(Throwable e){failure=e.toString();try{Files.createDirectories(Path.of("ui-smoke"));Files.writeString(Path.of("ui-smoke/FAIL.txt"),failure);}catch(Exception ignored){}e.printStackTrace();mc.stop();stage=99;}
   });
  }
  private static MultiLineEditBox journal(RecipeHunter app){return (MultiLineEditBox)app.mc.gui.screen().children().stream().filter(c->c instanceof MultiLineEditBox).findFirst().orElseThrow();}
