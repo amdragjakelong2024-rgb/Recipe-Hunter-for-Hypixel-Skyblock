@@ -20,6 +20,8 @@ public final class Book {
     public Set<String> history=new HashSet<>(),completed=new HashSet<>(),celebrated=new HashSet<>();
     public List<CraftDiary.Entry> diary=new ArrayList<>();
     public boolean uiSounds=true,animations=true;
+    /** Set once Hypixel's itemized Sack messages have been seen, so the setup hint is never repeated. */
+    public boolean sackNoticeSeen=false;
     public boolean celebrations=true,celebrationSound=true;
     public double guiScale=1.0,hudScale=1.0;
     public String diaryDraft="",diaryEditingKey="";

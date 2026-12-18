@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0 (in development) — remaster, step 1
+
+- Updated to Minecraft 26.2 (Fabric Loader 0.20.1, Fabric API 0.161.2, Loom 1.20.2, Gradle 9.9.4).
+- Fixed: counters were wiped every time Hypixel moved the player to another server, so Sacks had to be reopened before counting resumed. A world change on the same connection now keeps all observed storage.
+- Sack and Ender Chest observations are saved per account and restored after a restart.
+- Profile changes are detected from Hypixel's own profile line only; ordinary chat containing the word "profile" can no longer clear counts.
+- Performance: goal progress is recomputed only when stock changed instead of four times per second.
+- One-time chat hint explaining how to enable Sack Notifications when none have been seen.
+
 ## 0.4.1
 
 See [release notes](RELEASE_NOTES.md) for the consolidated release. Superseded 0.4.1 patch descriptions have been replaced by this single entry.

@@ -31,7 +31,13 @@ public final class RecipeHunter implements ClientModInitializer {
     public Catalog catalog; public Planner planner;public Book book=new Book();public final Ownership ownership=new Ownership();
     public String error="",lastViewed="",account="";public Book.Goal draft;
     private Path bookPath;private boolean writable=true;private Screen nextScreen;
-    private int ticks;public String context="";public final Celebration celebration=new Celebration();
+    private int ticks;public String context="";
+    // Storage evidence survives world changes and restarts; see Session.
+    private final Session session=new Session();private final Refresh refresh=new Refresh();
+    private Path storagePath;private boolean storageLoaded;private long savedRevision;
+    private String profile="",storageProfile="";private int skyblockTicks;private boolean sackHintShown;
+    private static final java.util.regex.Pattern PROFILE=java.util.regex.Pattern.compile("^You are playing on profile: (.+?)(?: \\(Co-op\\))?$");
+public final Celebration celebration=new Celebration();
     public final Map<String,Planner.Plan> hudPlans=new HashMap<>();
     public final Map<String,List<MaterialProgress.Row>> hudProgress=new HashMap<>();
     public RecipeProgress.Node tree(Book.Goal goal){
@@ -50,16 +56,17 @@ public final class RecipeHunter implements ClientModInitializer {
         UseBlockCallback.EVENT.register((player,world,hand,hit)->{if(world.isClientSide()&&onHypixel())ownership.clicked(mc,hit.getBlockPos(),context);return InteractionResult.PASS;});
         ClientTickEvents.END_CLIENT_TICK.register(client->tick());
         UiSmoke.register(this);
-        ClientPlayConnectionEvents.JOIN.register((handler,sender,client)->{ownership.clear();menus.clear();ledger.clear();progressTrees.clear();hudProgress.clear();estimates.reset();celebration.reset();draft=null;account="";});
-        ClientPlayConnectionEvents.DISCONNECT.register((handler,client)->{ownership.clear();menus.clear();ledger.clear();progressTrees.clear();hudProgress.clear();estimates.reset();celebration.reset();hudPlans.clear();});
+        ClientPlayConnectionEvents.JOIN.register((handler,sender,client)->joined(handler.getConnection()));
+        // Hypixel world changes can look like a disconnect: keep the evidence, just save it.
+        ClientPlayConnectionEvents.DISCONNECT.register((handler,client)->{saveStorage();progressTrees.clear();hudProgress.clear();hudPlans.clear();refresh.invalidate();celebration.reset();});
         ClientReceiveMessageEvents.GAME.register((message,overlay)->{
             if(catalog!=null&&onHypixel()){
                 celebration.message(this,message.getString());
                 menus.serverBalance(message.getString(),catalog);
                 menus.sackMessage(message.getString(),SackChatTracker.changes(message,catalog));
             }
-            String text=message.getString().toLowerCase(Locale.ROOT);
-            if(text.contains("profile")&&(text.contains("switched")||text.contains("switching")||text.contains("joined"))){ownership.clear();menus.clear();ledger.clear();progressTrees.clear();hudProgress.clear();estimates.reset();for(Book.Goal g:book.goals)g.owned.clear();for(var e:book.diary)e.active=false;persist();celebration.reset();hudPlans.clear();}
+            // Only Hypixel's own line names the profile; ordinary chat mentioning "profile" must not wipe counts.
+            if(!overlay&&onHypixel()){var m=PROFILE.matcher(message.getString().replaceAll("§.","").strip());if(m.matches())playingOn(m.group(1).strip());}
         });
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("recipehunter","goals"),(g,dt)->hud(g));
     }
@@ -67,6 +74,40 @@ public final class RecipeHunter implements ClientModInitializer {
         String id=mc.getUser().getProfileId().toString();if(id.equals(account))return;account=id;
         bookPath=FabricLoader.getInstance().getConfigDir().resolve("recipehunter").resolve(id+".json");
         try{book=Book.read(bookPath);writable=true;for(Book.Goal g:book.goals)g.owned.clear();}catch(IOException e){book=new Book();writable=false;say("Book could not be loaded; original file preserved. "+e.getMessage());}
+        storagePath=bookPath.resolveSibling(id+"-storage.json");
+        MenuTracker.Saved saved=MenuTracker.read(storagePath);
+        storageProfile=menus.restore(saved,id)&&saved.profile!=null?saved.profile:"";
+        if(!profile.isEmpty()&&!storageProfile.isEmpty()&&!profile.equals(storageProfile)){menus.clear();storageProfile="";}
+        storageLoaded=true;savedRevision=menus.revision;refresh.invalidate();
+    }
+    /** A join on a new network link is a new session; a Hypixel world change keeps everything observed. */
+    void joined(Object link){
+        progressTrees.clear();hudProgress.clear();refresh.invalidate();celebration.reset();
+        if(!session.begin(link))return;
+        saveStorage();storageLoaded=false;
+        ownership.clear();menus.clear();ledger.clear();estimates.reset();draft=null;account="";profile="";storageProfile="";skyblockTicks=0;sackHintShown=false;
+    }
+    /** Hypixel announced the active SkyBlock profile; another profile owns different storage. */
+    void playingOn(String name){
+        if(name.isEmpty()||name.equals(profile))return;
+        boolean other=!profile.isEmpty()||(!storageProfile.isEmpty()&&!storageProfile.equals(name));
+        profile=name;storageProfile=name;
+        if(!other)return;
+        ownership.clear();menus.clear();ledger.clear();progressTrees.clear();hudProgress.clear();hudPlans.clear();refresh.invalidate();estimates.reset();celebration.reset();
+        for(Book.Goal g:book.goals)g.owned.clear();for(var e:book.diary)e.active=false;persist();saveStorage();
+    }
+    void saveStorage(){
+        if(!storageLoaded||storagePath==null||account.isEmpty()||menus.revision==savedRevision)return;
+        try{var out=menus.export(account);out.profile=profile.isEmpty()?storageProfile:profile;menus.write(storagePath,out);savedRevision=menus.revision;}
+        catch(IOException|RuntimeException e){System.err.println("[Recipe Hunter] Could not save storage observations: "+e.getMessage());}
+    }
+    private void sackHint(){
+        if(menus.sackParsedCount>0){if(!book.sackNoticeSeen){book.sackNoticeSeen=true;persist();}return;}
+        if(book.sackNoticeSeen||sackHintShown||!context.contains("skyblock")||book.goals.stream().noneMatch(g->g.visible&&!g.finished))return;
+        if(++skyblockTicks<20*60)return;
+        sackHintShown=true;
+        say("Heads-up: items that go straight into your Sacks are invisible to mods unless Hypixel reports them.");
+        say("Turn this on once: SkyBlock Menu > Settings > Personal > Chat Feedback > Sack Notifications. After that the counter updates by itself - no need to open your Sacks.");
     }
     public boolean persist(){progressTrees.clear();hudProgress.clear();ensureAccount();if(!writable){say("Cannot save: fix or back up the unreadable book file first.");return false;}try{book.write(bookPath);return true;}catch(IOException e){say("Save failed: "+e.getMessage());return false;}}
     public void say(String s){if(mc.player!=null)mc.player.sendSystemMessage(Component.literal("[Recipe Hunter] "+s));}
@@ -91,7 +132,7 @@ public final class RecipeHunter implements ClientModInitializer {
             case "calc"->open(new ToolsScreen(this,"Calculator"));
             case "gui"->open(new HudEditor(this));
             case "settings"->open(new HunterScreen(this,HunterScreen.Mode.SETTINGS,""));
-            case "resync"->{menus.clear();ownership.clear();ledger.clear();progressTrees.clear();hudProgress.clear();say("Storage observations cleared. Inventory updates automatically. Open each Sack and Ender Chest page once to synchronise their totals; enable Sack Notifications for later live updates.");}
+            case "resync"->{menus.clear();ownership.clear();ledger.clear();progressTrees.clear();hudProgress.clear();refresh.invalidate();saveStorage();say("Storage observations cleared. Inventory updates automatically. Open each Sack and Ender Chest page once to synchronise their totals; enable Sack Notifications for later live updates.");}
             case "status"->{say("Use /rh status <SkyBlock item ID> for source counts and update times. Inventory is live; unseen storage is Unknown.");}
             case "sackstatus"->{say(menus.sackStatus()+" | notifications: "+menus.sackNoticeCount+" | parsed: "+menus.sackParsedCount+" | no details: "+menus.sackUnparsedCount+". Enable Hypixel SkyBlock Settings > Personal > Chat Feedback > Sack Notifications.");}
             case "bigger"->resizeGui(0.1);
@@ -129,10 +170,10 @@ public final class RecipeHunter implements ClientModInitializer {
             if(ticks%10==0)context=WorldContext.text(mc);
             if(ticks%5==0)menus.tabForge(this);
             ownership.scanPets(mc);ownership.scanChest(mc,context,catalog);menus.tick(this);estimates.tick(this);celebration.tick(this);
+            sackHint();if(ticks%600==0)saveStorage();
         }
         if(nextScreen!=null){Screen s=nextScreen;nextScreen=null;mc.gui.setScreen(s);}
         if(ticks%5==0){
-            hudPlans.clear();hudProgress.clear();progressTrees.clear();
             long now=System.currentTimeMillis();
             ledger.snapshot("Inventory",ownership.inventory(mc,catalog),now,MaterialLedger.Quality.LIVE);
             ledger.snapshot("Ender Chest",menus.ender.totals(),menus.observedAt,MaterialLedger.Quality.LAST_SYNCED);
@@ -140,12 +181,19 @@ public final class RecipeHunter implements ClientModInitializer {
             ledger.snapshot("Sacks",Map.of(),now,MaterialLedger.Quality.UNKNOWN);
             for(var e:menus.sacks.entrySet())ledger.put("Sacks",e.getKey(),new MaterialLedger.Balance(e.getValue(),Math.max(menus.lastSackMessageAt,menus.sackSnapshots.getOrDefault(e.getKey(),0L)),menus.uncertainSacks.contains(e.getKey())?MaterialLedger.Quality.UNKNOWN:menus.sackSnapshots.containsKey(e.getKey())?MaterialLedger.Quality.LAST_SYNCED:MaterialLedger.Quality.SESSION_ONLY));
             Map<String,Long> pool=new HashMap<>(onHypixel()?ownership.stock(mc,catalog):Map.of());if(onHypixel())menus.stock().forEach((id,n)->pool.merge(id,n,Long::sum));
-            for(var goal:book.goals)if(goal.freshCraft&&goal.targetBaseline<0)goal.targetBaseline=pool.getOrDefault(goal.id,0L);
-            try{
-                var fresh=LiveProgress.refresh(catalog,book,pool,menus.forge);
-                progressTrees.putAll(fresh.trees());hudProgress.putAll(fresh.rows());
-                for(Book.Goal goal:book.goals)hudPlans.put(goal.id,plan(goal));
-            }catch(RuntimeException e){error="Progress unavailable: "+e.getMessage();}
+            for(var goal:book.goals)if(goal.freshCraft&&goal.targetBaseline<0){goal.targetBaseline=pool.getOrDefault(goal.id,0L);refresh.invalidate();}
+            // Recipe trees are rebuilt only when something actually changed: this was the main frame-time cost.
+            // While one of the mod's own screens is open the player is editing goals, so always stay current there.
+            boolean editing=mc.gui.screen() instanceof RecipeBookScreen||mc.gui.screen() instanceof HunterScreen||mc.gui.screen() instanceof ToolsScreen||mc.gui.screen() instanceof HudEditor;
+            if(editing||refresh.needed(pool,menus.revision,hudProgress.size(),book.goals.size(),ticks)){
+                hudPlans.clear();hudProgress.clear();progressTrees.clear();
+                try{
+                    var fresh=LiveProgress.refresh(catalog,book,pool,menus.forge);
+                    progressTrees.putAll(fresh.trees());hudProgress.putAll(fresh.rows());
+                    for(Book.Goal goal:book.goals)hudPlans.put(goal.id,plan(goal));
+                }catch(RuntimeException e){error="Progress unavailable: "+e.getMessage();}
+                refresh.done(pool,menus.revision,ticks);
+            }
 
         }
     }

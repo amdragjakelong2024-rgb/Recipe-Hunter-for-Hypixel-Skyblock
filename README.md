@@ -2,11 +2,11 @@
 
 A client-side recipe book and live material tracker for **Hypixel SkyBlock**.
 
-**Minecraft 26.1.2 · Fabric · Java 25 · Version 0.4.2**
+**Minecraft 26.2 · Fabric · Java 25 · Version 0.5.0**
 
 ## Install
 
-Install Fabric and Fabric API for Minecraft 26.1.2. Put the release JAR in your instance's `mods` folder, replacing the previous Recipe Hunter JAR. Keep only one copy. Back up `config/recipehunter/` before upgrading.
+Install Fabric Loader 0.20+ and Fabric API for Minecraft 26.2. Put the release JAR in your instance's `mods` folder, replacing the previous Recipe Hunter JAR. Keep only one copy. Back up `config/recipehunter/` before upgrading.
 
 ## Recipe book
 
@@ -20,9 +20,11 @@ Install Fabric and Fabric API for Minecraft 26.1.2. Put the release JAR in your 
 
 ## Live counters
 
-Inventory is sampled and HUD progress recomputed every five client ticks (normally four times per second). The mod reads SkyBlock item metadata, exact catalogue names for server-named items, and matching vanilla material IDs for untagged resources.
+Inventory is sampled every five client ticks (normally four times per second). Goal progress is recomputed only when the observed stock actually changed, and at least every two seconds for timed data such as Forge jobs. The mod reads SkyBlock item metadata, exact catalogue names for server-named items, and matching vanilla material IDs for untagged resources.
 
 **Sack Notifications must be enabled** for collection going straight into Sacks. The mod reads per-item additions/removals from notification hover text. Hypixel batches those messages, so Sack counts update when the message arrives, not on every individual block break. The aggregate headline alone cannot identify materials.
+
+Counts no longer reset when Hypixel moves you between servers (hub, island, mines), and observed Sack and Ender Chest balances are saved per account, so they are still there after a restart. A new SkyBlock profile, announced by Hypixel's `You are playing on profile:` line, starts clean. If no itemized Sack message has ever been seen, the mod explains once in chat how to enable Sack Notifications.
 
 Open a Sack once for its historical total. Before a baseline scan, only observed session changes are known. An ambiguous notification overlapping a menu snapshot makes the absolute balance unknown. After the overlap window, further itemized messages resume a conservative observed count; a new scan restores the absolute total. Ender Chest, island chest and Forge data refresh when their respective menus are observed; the client cannot see unopened remote storage.
 
@@ -67,9 +69,9 @@ The optional calculator's mining estimate uses supplied speed, fortune, block st
 
 ## Data and verification
 
-The bundled catalogue is a SkyBlock-only NEU snapshot. Custom heads need texture downloads; server-specific item models require the relevant resource pack. No third-party pack is bundled. Storage observations reset on reconnect or detected profile change. Saved goals and diary entries are scoped to the Minecraft account; this is not a complete per-SkyBlock-profile archive.
+The bundled catalogue is a SkyBlock-only NEU snapshot. Custom heads need texture downloads; server-specific item models require the relevant resource pack. No third-party pack is bundled. Storage observations are kept across world changes and restarts and reset on a detected profile change or `/rh resync`. A restored balance is the last one observed: changes made while the mod was not running are unknown until that storage is seen again. Saved goals and diary entries are scoped to the Minecraft account; this is not a complete per-SkyBlock-profile archive.
 
-Build with **JDK 25 / Gradle 9.7.0**:
+Build with **JDK 25 / Gradle 9.9.4**:
 
 ```sh
 gradle build plannerTest

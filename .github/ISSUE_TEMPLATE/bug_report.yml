@@ -20,7 +20,7 @@ body:
     id: game-version
     attributes:
       label: Minecraft / Fabric version
-      placeholder: "Minecraft 26.1.2, Fabric Loader ..."
+      placeholder: "Minecraft 26.2, Fabric Loader ..."
     validations:
       required: true
   - type: dropdown

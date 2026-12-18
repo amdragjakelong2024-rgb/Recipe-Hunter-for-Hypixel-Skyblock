@@ -11,7 +11,9 @@ public final class MenuTracker {
  public final Map<String,Long> sackSnapshots=new HashMap<>();public final Set<String> uncertainSacks=new HashSet<>();
  private final ForgeTracking.Observations forgeObservations=new ForgeTracking.Observations(forge);
  private Object menu;private int ticks;private long lastForgeMenuAt;
- public void clear(){forgeObservations.clear();lastForgeMenuAt=0;ender.clear();sacks.clear();sackSnapshots.clear();uncertainSacks.clear();forge.clear();menu=null;ticks=0;lastSackSnapshotAt=0;lastSackMessageAt=0;lastSackNoticeAt=0;sackNoticeCount=0;sackParsedCount=0;sackUnparsedCount=0;}
+ /** Bumped whenever observed storage changes, so progress is recomputed only when needed. */
+ public long revision;
+ public void clear(){revision++;forgeObservations.clear();lastForgeMenuAt=0;ender.clear();sacks.clear();sackSnapshots.clear();uncertainSacks.clear();forge.clear();menu=null;ticks=0;lastSackSnapshotAt=0;lastSackMessageAt=0;lastSackNoticeAt=0;sackNoticeCount=0;sackParsedCount=0;sackUnparsedCount=0;}
  public static long stored(String lore){
   Matcher m=Pattern.compile("(?im)^(?:Stored|Amount)\\s*:\\s*([0-9][0-9,]*)(?=\\s*(?:/|$))").matcher(lore.strip());
   if(!m.find())return -1;try{return Long.parseLong(m.group(1).replace(",",""));}catch(NumberFormatException e){return -1;}
@@ -20,7 +22,7 @@ public final class MenuTracker {
   Matcher m=Pattern.compile("(?i)^Ender Chest(?: \\(([0-9]+)/[0-9]+\\)| Page ([0-9]+))?$").matcher(title);
   if(!m.matches())return "";return "page:"+(m.group(1)!=null?m.group(1):m.group(2)!=null?m.group(2):"1");
  }
- public void observeSack(String id,long amount,long at){if(amount<0)return;sacks.put(id,amount);sackSnapshots.put(id,at);uncertainSacks.remove(id);lastSackSnapshotAt=at;observedAt=at;}
+ public void observeSack(String id,long amount,long at){if(amount<0)return;if(!Long.valueOf(amount).equals(sacks.get(id))||uncertainSacks.contains(id))revision++;sacks.put(id,amount);sackSnapshots.put(id,at);uncertainSacks.remove(id);lastSackSnapshotAt=at;observedAt=at;}
  public boolean serverBalance(String message,Catalog catalog){
   Matcher m=Pattern.compile("^You have no (.+) in your Sacks!$").matcher(message.replaceAll("§.","").strip());
   if(!m.matches())return false;String id=catalog.resolve(m.group(1));if(id.isEmpty())return false;
@@ -44,7 +46,7 @@ public final class MenuTracker {
     else {var job=ForgeTracking.job(app.catalog,forgeSlot,name,text,System.currentTimeMillis());if(job!=null)forgeObservations.accept(forgeSlot,job);}
    }
   }
-  if(ec)ender.replace(enderPage(title),contents);if(fg)lastForgeMenuAt=System.currentTimeMillis();
+  if(ec){ender.replace(enderPage(title),contents);revision++;}if(fg){lastForgeMenuAt=System.currentTimeMillis();revision++;}
   if(sack)lastSackSnapshotAt=System.currentTimeMillis();
   observedAt=System.currentTimeMillis();
  }
@@ -58,7 +60,7 @@ public final class MenuTracker {
   if(header==null||!header.contains("[Sacks]"))return;
   sackNoticeCount++;lastSackNoticeAt=System.currentTimeMillis();
   if(delta.isEmpty()){sackUnparsedCount++;return;}
-  sackParsedCount++;
+  sackParsedCount++;revision++;
   long now=System.currentTimeMillis();
   for(var e:delta.entrySet()){
    long snapshot=sackSnapshots.getOrDefault(e.getKey(),0L);
@@ -87,5 +89,44 @@ public final class MenuTracker {
  public void claimed(Book book,String id,long n){
   long remaining=n;for(var e:forge)if(e.active&&e.id.equals(id)){long used=Math.min(remaining,e.count);e.count-=used;remaining-=used;if(e.count==0)e.active=false;}
   remaining=n;for(var e:book.diary)if(e.active&&e.id.equals(id)){long used=Math.min(remaining,e.count);e.count-=used;remaining-=used;if(e.count==0)e.active=false;}
+ }
+
+ /** What survives a world change or restart: storage the player already showed us. */
+ public static final class Saved {
+  public String owner="",profile="";public long savedAt;
+  public Map<String,Long> sacks=new HashMap<>(),sackSnapshots=new HashMap<>();
+  public Map<String,Map<String,Long>> ender=new HashMap<>();
+ }
+ private static final com.google.gson.Gson GSON=new com.google.gson.GsonBuilder().create();
+ public Saved export(String owner){
+  Saved out=new Saved();out.owner=owner==null?"":owner;out.savedAt=System.currentTimeMillis();
+  sacks.forEach((id,n)->{if(!uncertainSacks.contains(id)&&n!=null&&n>=0)out.sacks.put(id,n);});
+  sackSnapshots.forEach((id,at)->{if(out.sacks.containsKey(id))out.sackSnapshots.put(id,at);});
+  out.ender.putAll(ender.pages());
+  return out;
+ }
+ public void write(java.nio.file.Path path,String owner)throws java.io.IOException{write(path,export(owner));}
+ public void write(java.nio.file.Path path,Saved saved)throws java.io.IOException{
+  java.nio.file.Files.createDirectories(path.toAbsolutePath().getParent());
+  java.nio.file.Path tmp=path.resolveSibling(path.getFileName()+".tmp");
+  java.nio.file.Files.writeString(tmp,GSON.toJson(saved));
+  try{java.nio.file.Files.move(tmp,path,java.nio.file.StandardCopyOption.REPLACE_EXISTING,java.nio.file.StandardCopyOption.ATOMIC_MOVE);}
+  catch(java.nio.file.AtomicMoveNotSupportedException e){java.nio.file.Files.move(tmp,path,java.nio.file.StandardCopyOption.REPLACE_EXISTING);}
+ }
+ /** @return null when there is nothing usable; a damaged file must never stop the mod. */
+ public static Saved read(java.nio.file.Path path){
+  try{
+   if(path==null||!java.nio.file.Files.exists(path))return null;
+   try(var reader=java.nio.file.Files.newBufferedReader(path)){return GSON.fromJson(reader,Saved.class);}
+  }catch(java.io.IOException|RuntimeException e){return null;}
+ }
+ /** Restores earlier observations for the same account only. */
+ public boolean restore(Saved saved,String owner){
+  if(saved==null||owner==null||!owner.equals(saved.owner))return false;
+  if(saved.sacks!=null)saved.sacks.forEach((id,n)->{if(id!=null&&n!=null&&n>=0)sacks.put(id,n);});
+  if(saved.sackSnapshots!=null)saved.sackSnapshots.forEach((id,at)->{if(at!=null&&sacks.containsKey(id)){sackSnapshots.put(id,at);lastSackSnapshotAt=Math.max(lastSackSnapshotAt,at);}});
+  if(saved.ender!=null)saved.ender.forEach((page,items)->{if(page!=null&&items!=null){Map<String,Long> clean=new HashMap<>();items.forEach((id,n)->{if(id!=null&&n!=null&&n>0)clean.put(id,n);});ender.replace(page,clean);}});
+  if(saved.savedAt>0)observedAt=Math.max(observedAt,saved.savedAt);
+  revision++;return true;
  }
 }
