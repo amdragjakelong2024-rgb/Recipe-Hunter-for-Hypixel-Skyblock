@@ -17,7 +17,8 @@ final class GrindUnitsTest {
   // Less than one block left drops to the smaller unit by itself.
   same(GrindUnits.text(c,"REFINED_DIAMOND",0.25,none),"80x Ench. Diamond (1.3 stacks)","under one block shown in enchanted");
   same(GrindUnits.text(c,"ENCHANTED_IRON_BLOCK",2,none),"320x Ench. Iron Ingot (5 stacks)","block requirement shown as what is compacted");
-  same(GrindUnits.text(c,"ENCHANTED_DIAMOND",1,none),"160x Diamond (2.5 stacks)","lowest tier reaches the raw item");
+  same(GrindUnits.text(c,"ENCHANTED_DIAMOND",1,none),"","lowest crafted tier is not reworded as a raw count");
+  same(GrindUnits.text(c,"REFINED_DIAMOND",0.00001,none),"1x Diamond","a last sliver may still reach the raw item");
   // A sliver that rounds up to a whole larger unit is shown as that unit, never "160 of 160".
   same(GrindUnits.parts(c,"REFINED_DIAMOND",0.99999,none),List.of(new GrindUnits.Part("ENCHANTED_DIAMOND_BLOCK",2)),"rounding carries into the larger unit");
   // Gemstones: never the target tier itself, always the tier being worked toward it.
@@ -34,7 +35,7 @@ final class GrindUnitsTest {
   // Every single-input chain in the catalogue: parts never lose material and never show zero.
   int chains=0;
   for(Catalog.Item item:c.items.values()){
-   var ladder=GrindUnits.ladder(c,item.id,none);if(ladder.isEmpty())continue;chains++;
+   var ladder=GrindUnits.ladder(c,item.id,none);if(ladder.isEmpty()||GrindUnits.rawOnly(c,ladder))continue;chains++;
    PlannerTest.check(ladder.size()<=8,"ladder depth bounded "+item.id);
    for(double need:new double[]{0.01,0.5,1,2.75,37,1000}){
     var parts=GrindUnits.parts(c,item.id,need,none);
@@ -48,7 +49,7 @@ final class GrindUnitsTest {
     PlannerTest.check(covered>=need-1e-6,"grind line never under-reports "+item.id+" x"+need);
    }
   }
-  PlannerTest.check(chains>200,"catalogue chains exercised");
+  PlannerTest.check(chains>50,"catalogue chains exercised");
   // End to end with the owner's goal: X555 with 18 of 20 Refined Diamond in storage.
   PlannerTest.check(c.item("TITANIUM_DRILL_3").name.contains("X555"),"fixture is the DR-X555");
   Book.Goal drill=new Book.Goal("TITANIUM_DRILL_3");

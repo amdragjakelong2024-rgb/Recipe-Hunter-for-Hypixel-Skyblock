@@ -31,6 +31,7 @@ public final class GrindUnits {
   }
   return steps;
  }
+ static boolean rawOnly(Catalog catalog,List<Step> steps){if(steps.size()!=1)return false;Catalog.Item item=catalog.items.get(steps.getFirst().id());return item==null||item.raw||item.routes==null||item.routes.isEmpty();}
  private static Catalog.Ingredient single(String id,List<Catalog.Ingredient> inputs){
   if(inputs.size()==1)return inputs.getFirst();
   if(!id.endsWith("_GEM"))return null;
@@ -47,6 +48,8 @@ public final class GrindUnits {
  public static List<Part> parts(Catalog catalog,String id,double remaining,Map<String,Integer> choices){
   if(!(remaining>0)||!Double.isFinite(remaining))return List.of();
   List<Step> steps=ladder(catalog,id,choices);if(steps.isEmpty())return List.of();
+  // The lowest crafted tier (Enchanted Diamond) is already the unit to grind: a raw count would only confuse.
+  if(rawOnly(catalog,steps))return List.of();
   // perTop[i]: how many of level i make one required item. Stop before overflow.
   long[] perTop=new long[steps.size()];long product=1;int levels=0;
   for(Step step:steps){
