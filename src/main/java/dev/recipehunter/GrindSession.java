@@ -25,11 +25,11 @@ public final class GrindSession {
  private static final int[] STREAK_MARKS={5,10,25,50,100,150,250,500};
 
  private static final class Track {
-  double value;long total;long lastGainAt;int milestone;
+  double value;long total;long lastGainAt;int milestone;boolean doneFired;
   final ArrayDeque<double[]> samples=new ArrayDeque<>();
  }
  private final Map<String,Track> tracks=new HashMap<>();
- private int streak,bestStreak;private long lastGainAt,activeMs,lastActiveMark;
+ private int streak,bestStreak,streakMarkFired;private long lastGainAt,activeMs,lastActiveMark;
 
  private static String key(String goal,String item){return goal+"|"+item;}
 
@@ -46,20 +46,24 @@ public final class GrindSession {
    Track track=tracks.get(key);double value=row.equivalent();
    if(track==null||track.total!=row.total()||quiet){
     // First sight, or the goal quantity changed: this is a baseline, never a gain.
-    long keptGain=track!=null&&quiet?track.lastGainAt:0;
-    track=new Track();track.value=value;track.total=row.total();track.milestone=milestone(row.fraction());track.lastGainAt=keptGain;
+    // The same row seen again keeps what it already celebrated: a banner is shown once, never replayed.
+    Track before=track!=null&&track.total==row.total()?track:null;
+    track=new Track();track.value=value;track.total=row.total();
+    track.milestone=Math.max(milestone(row.fraction()),before==null?0:before.milestone);track.doneFired=row.done()||(before!=null&&before.doneFired);
+    if(before!=null)track.lastGainAt=before.lastGainAt;
     track.samples.add(new double[]{now,value});tracks.put(key,track);continue;
    }
    double delta=value-track.value;
    if(delta<-1e-9){
     // Crafting or moving items consumed stock. Start measuring again from here.
-    track.value=value;track.samples.clear();track.samples.add(new double[]{now,value});track.milestone=Math.min(track.milestone,milestone(row.fraction()));continue;
+    // Counts also dip for a moment when items move between inventory and Sacks; milestones already shown stay shown.
+    track.value=value;track.samples.clear();track.samples.add(new double[]{now,value});continue;
    }
    if(delta<=1e-9)continue;
    track.value=value;track.lastGainAt=now;track.samples.add(new double[]{now,value});
    while(track.samples.size()>2&&now-track.samples.peekFirst()[0]>RATE_WINDOW_MS)track.samples.removeFirst();
    gained=true;events.add(new Event(Kind.GAIN,goal,row.id(),delta));
-   if(row.done())events.add(new Event(Kind.ROW_DONE,goal,row.id(),100));
+   if(row.done()){if(!track.doneFired){track.doneFired=true;events.add(new Event(Kind.ROW_DONE,goal,row.id(),100));}}
    else{int reached=milestone(row.fraction());if(reached>track.milestone)events.add(new Event(Kind.MILESTONE,goal,row.id(),MILESTONES[reached-1]));}
    track.milestone=Math.max(track.milestone,milestone(row.fraction()));
   }
@@ -68,7 +72,8 @@ public final class GrindSession {
    streak=streak>0&&now-lastGainAt<=STREAK_GAP_MS?streak+1:1;
    if(lastActiveMark>0&&now-lastActiveMark<=STREAK_GAP_MS)activeMs+=now-lastActiveMark;
    lastActiveMark=now;lastGainAt=now;bestStreak=Math.max(bestStreak,streak);
-   for(int mark:STREAK_MARKS)if(streak==mark)events.add(new Event(Kind.STREAK,goal,"",mark));
+   // Each streak mark is announced once per session, when it is first beaten.
+   for(int mark:STREAK_MARKS)if(streak==mark&&mark>streakMarkFired){streakMarkFired=mark;events.add(new Event(Kind.STREAK,goal,"",mark));}
   }
   return events;
  }
@@ -105,7 +110,7 @@ public final class GrindSession {
  public long activeMs(){return activeMs;}
  /** Removes and returns active time so the caller can add it to lifetime stats once. */
  public long drainActiveMs(){long out=activeMs;activeMs=0;return out;}
- public void reset(){tracks.clear();streak=0;lastGainAt=0;lastActiveMark=0;}
+ public void reset(){tracks.clear();streak=0;streakMarkFired=0;lastGainAt=0;lastActiveMark=0;}
 
  /** "~12 min", "~1 h 20 min", "" when unknown. */
  public static String eta(double remaining,double ratePerHour){

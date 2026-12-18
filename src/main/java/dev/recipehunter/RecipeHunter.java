@@ -151,12 +151,18 @@ public final Celebration celebration=new Celebration();
         if(grind.bestStreak()>book.stats.bestStreak){book.stats.bestStreak=grind.bestStreak();unsavedStats++;}
         badges();
     }
+    /** Badges announced in this game run: a badge is shown once even if the saved book is reloaded. */
+    private final Set<String> announcedBadges=new HashSet<>();
     private void badges(){
-        for(Achievements.Badge badge:Achievements.unlock(book.stats,book.achievements)){
+        List<Achievements.Badge> fresh=Achievements.unlock(book.stats,book.achievements);
+        for(Achievements.Badge badge:fresh){
             unsavedStats++;
+            if(!announcedBadges.add(account+"|"+badge.id()))continue;
             if(book.grindEffects){fx.toast("Achievement: "+badge.name(),badge.description(),badge.icon(),0xffc7a6ff);UiSounds.badge(this);}
             say("Achievement unlocked: "+badge.name()+" - "+badge.description()+". See /rh achievements.");
         }
+        // Written at once, so an unlocked badge can never be earned a second time after a restart or crash.
+        if(!fresh.isEmpty())saveStats();
     }
     /** Saves counters without touching caches; a full persist() would force every goal to recompute. */
     private void saveStats(){

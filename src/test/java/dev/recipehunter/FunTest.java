@@ -44,6 +44,21 @@ final class FunTest {
   e=s.update("G",List.of(row("A",4,100),row("B",50,50)),t+=GrindSession.STREAK_GAP_MS+5_000);
   same(s.streak(t),1,"a new streak starts from one");
   PlannerTest.check(s.bestStreak()>=4,"best streak is remembered");
+  // Shown once: counts dip and recover while items move between inventory and Sacks.
+  GrindSession once=new GrindSession();long o=7_000_000;once.update("G",List.of(row("A",20,100)),o);
+  same(count(once.update("G",List.of(row("A",30,100)),o+=1000),GrindSession.Kind.MILESTONE),1L,"25% shown");
+  once.update("G",List.of(row("A",10,100)),o+=1000);
+  same(count(once.update("G",List.of(row("A",30,100)),o+=1000),GrindSession.Kind.MILESTONE),0L,"a dip and recovery never replays a milestone");
+  same(count(once.update("G",List.of(row("A",100,100)),o+=1000),GrindSession.Kind.ROW_DONE),1L,"completion shown");
+  once.update("G",List.of(row("A",90,100)),o+=1000);
+  same(count(once.update("G",List.of(row("A",100,100)),o+=1000),GrindSession.Kind.ROW_DONE),0L,"completion is never shown twice");
+  once.update("G",List.of(row("A",40,100)),o+=1000,true);
+  var replay=once.update("G",List.of(row("A",100,100)),o+=1000);
+  same(count(replay,GrindSession.Kind.ROW_DONE)+count(replay,GrindSession.Kind.MILESTONE),0L,"a storage menu in between does not reset what was shown");
+  PlannerTest.check(count(once.update("G",List.of(row("A",0,250)),o+=1000),GrindSession.Kind.GAIN)==0&&count(once.update("G",List.of(row("A",70,250)),o+=1000),GrindSession.Kind.MILESTONE)==1,"a new quantity is a new goal and celebrates again");
+  GrindSession streaks=new GrindSession();long k=8_000_000;streaks.update("G",List.of(row("A",0,100000)),k);int marksSeen=0,value=0;
+  for(int round=0;round<3;round++){for(int i=0;i<10;i++)marksSeen+=count(streaks.update("G",List.of(row("A",++value,100000)),k+=1000),GrindSession.Kind.STREAK);k+=GrindSession.STREAK_GAP_MS+1000;}
+  same(marksSeen,2,"streak marks 5 and 10 are announced once, not on every new streak");
   // Changing the goal quantity is a new baseline.
   PlannerTest.check(s.update("G",List.of(row("A",40,200),row("B",50,50)),t+=1_000).isEmpty(),"a new total is a baseline");
   // Streak marks fire exactly at their thresholds.
