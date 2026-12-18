@@ -6,7 +6,7 @@ A client-side recipe book and live material tracker for **Hypixel SkyBlock**.
 
 ## Install
 
-Install Fabric Loader 0.20+ and Fabric API for Minecraft 26.2. Put the release JAR in your instance's `mods` folder, replacing the previous Recipe Hunter JAR. Keep only one copy. Back up `config/recipehunter/` before upgrading.
+Install Fabric Loader 0.19+ and Fabric API for Minecraft 26.2. Put the release JAR in your instance's `mods` folder, replacing the previous Recipe Hunter JAR. Keep only one copy. Back up `config/recipehunter/` before upgrading.
 
 ## Recipe book
 
