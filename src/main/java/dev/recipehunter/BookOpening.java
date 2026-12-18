@@ -12,9 +12,9 @@ public final class BookOpening extends Screen {
  @Override public void extractBackground(GuiGraphicsExtractor g,int mx,int my,float dt){}
  @Override protected void init(){if(started==0){started=System.nanoTime();if(closing)UiSounds.close(app);else UiSounds.open(app);}}
  static float opening(double elapsed){float t=(float)Math.clamp(elapsed/.38,0,1);return t*t*t*(t*(6*t-15)+10);}
- private void finish(){if(finished)return;finished=true;if(closing)app.mc.setScreen(null);else app.openHomeContent();}
+ private void finish(){if(finished)return;finished=true;if(closing)app.mc.gui.setScreen(null);else app.openHomeContent();}
  @Override public void tick(){if((System.nanoTime()-started)/1e9>=.38)finish();}
- @Override public void onClose(){app.mc.setScreen(null);}
+ @Override public void onClose(){app.mc.gui.setScreen(null);}
  @Override public boolean mouseClicked(MouseButtonEvent e,boolean twice){finish();return true;}
  @Override public boolean isPauseScreen(){return false;}
  @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float dt){

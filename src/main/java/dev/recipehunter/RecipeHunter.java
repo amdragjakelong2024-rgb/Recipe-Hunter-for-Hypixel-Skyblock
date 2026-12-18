@@ -71,11 +71,11 @@ public final class RecipeHunter implements ClientModInitializer {
     public boolean persist(){progressTrees.clear();hudProgress.clear();ensureAccount();if(!writable){say("Cannot save: fix or back up the unreadable book file first.");return false;}try{book.write(bookPath);return true;}catch(IOException e){say("Save failed: "+e.getMessage());return false;}}
     public void say(String s){if(mc.player!=null)mc.player.sendSystemMessage(Component.literal("[Recipe Hunter] "+s));}
     public void open(Screen s){nextScreen=s;}
-    public void openHome(){ensureAccount();if(catalog==null){say(error);return;}if(mc.screen instanceof RecipeBookScreen||mc.screen instanceof ToolsScreen||mc.screen instanceof HunterScreen)openHomeContent();else if(book.animations)open(new BookOpening(this));else openHomeContent();}
-    public void closeBook(){if(book.animations)open(new BookOpening(this,true));else mc.setScreen(null);}
+    public void openHome(){ensureAccount();if(catalog==null){say(error);return;}if(mc.gui.screen() instanceof RecipeBookScreen||mc.gui.screen() instanceof ToolsScreen||mc.gui.screen() instanceof HunterScreen)openHomeContent();else if(book.animations)open(new BookOpening(this));else openHomeContent();}
+    public void closeBook(){if(book.animations)open(new BookOpening(this,true));else mc.gui.setScreen(null);}
     public void openHomeContent(){open(new RecipeBookScreen(this,true,"",""));}
     public void removeGoal(Book.Goal g){book.goals.remove(g);if(draft==g)draft=null;hudPlans.remove(g.id);book.last=book.goals.isEmpty()?"":book.goals.getFirst().id;persist();}
-    public void gameRecipe(String id){if(!onHypixel()||mc.getConnection()==null){say("Join Hypixel SkyBlock to open server recipes.");return;}if(!id.matches("[A-Z0-9_;:-]+"))return;mc.setScreen(null);mc.getConnection().sendCommand("viewrecipe "+id);}
+    public void gameRecipe(String id){if(!onHypixel()||mc.getConnection()==null){say("Join Hypixel SkyBlock to open server recipes.");return;}if(!id.matches("[A-Z0-9_;:-]+"))return;mc.gui.setScreen(null);mc.getConnection().sendCommand("viewrecipe "+id);}
     public void openBook(){ensureAccount();if(catalog==null){say(error);return;}open(new RecipeBookScreen(this,false,"",""));}
     public void command(String query){
         ensureAccount();if(catalog==null){say(error);return;}String q=query.trim();
@@ -112,7 +112,7 @@ public final class RecipeHunter implements ClientModInitializer {
     public void resizeGui(double amount){ensureAccount();book.guiScale=Math.clamp(book.guiScale+amount,0.65,1.6);persist();open(new HunterScreen(this,HunterScreen.Mode.SETTINGS,""));}
     public void toggleCheck(Book.Goal goal,String id){if(!goal.checked.remove(id))goal.checked.add(id);persist();hudPlans.clear();}
     public boolean onHypixel(){var server=mc.getCurrentServer();if(server==null)return false;String host=server.ip.toLowerCase(Locale.ROOT).split(":")[0];return host.equals("hypixel.net")||host.endsWith(".hypixel.net");}
-    public void scanPets(String returnId){ownership.clearPets();say("Type /pet, visit ALL pages, then return to /rh. Loaded pages will be counted automatically.");mc.setScreen(null);}
+    public void scanPets(String returnId){ownership.clearPets();say("Type /pet, visit ALL pages, then return to /rh. Loaded pages will be counted automatically.");mc.gui.setScreen(null);}
     public Map<String,Long> physicalStock(){Map<String,Long> out=onHypixel()?ownership.stock(mc,catalog):new HashMap<>();if(onHypixel())menus.stock().forEach((id,n)->out.merge(id,n,Long::sum));return out;}
     public Map<String,Long> stock(Book.Goal g){Map<String,Long> stock=onHypixel()?ownership.stock(mc,catalog):new HashMap<>();if(onHypixel())menus.stock().forEach((id,n)->stock.merge(id,n,Math::addExact));return stock;}
     public Planner.Plan plan(Book.Goal g){try{return planner.goal(g,stock(g),CraftDiary.mergeReservations(book.diary,menus.forge));}catch(RuntimeException e){Planner.Plan p=new Planner.Plan();p.warnings.add("Cannot calculate this route: "+e.getMessage());return p;}}
@@ -130,7 +130,7 @@ public final class RecipeHunter implements ClientModInitializer {
             if(ticks%5==0)menus.tabForge(this);
             ownership.scanPets(mc);ownership.scanChest(mc,context,catalog);menus.tick(this);estimates.tick(this);celebration.tick(this);
         }
-        if(nextScreen!=null){Screen s=nextScreen;nextScreen=null;mc.setScreen(s);}
+        if(nextScreen!=null){Screen s=nextScreen;nextScreen=null;mc.gui.setScreen(s);}
         if(ticks%5==0){
             hudPlans.clear();hudProgress.clear();progressTrees.clear();
             long now=System.currentTimeMillis();
@@ -150,8 +150,8 @@ public final class RecipeHunter implements ClientModInitializer {
         }
     }
     void hud(GuiGraphicsExtractor g){
-        if(catalog==null||mc.player==null||mc.options.hideGui||!onHypixel())return;
-        if(mc.screen==null){
+        if(catalog==null||mc.player==null||mc.gui.hud.isHidden()||!onHypixel())return;
+        if(mc.gui.screen()==null){
             HudPanels.render(this,g,-1,-1,0);
 
         }

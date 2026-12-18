@@ -31,7 +31,7 @@ public final class Ownership {
         pendingChest=canonical.toShortString();clickAt=System.currentTimeMillis();
     }
     public void scanChest(Minecraft mc,String context,Catalog catalog){
-        if(!(mc.screen instanceof AbstractContainerScreen<?> screen)||!(screen.getMenu() instanceof ChestMenu)||!WorldContext.island(context)) {activeMenu=null;activeChest="";stableTicks=0;return;}
+        if(!(mc.gui.screen() instanceof AbstractContainerScreen<?> screen)||!(screen.getMenu() instanceof ChestMenu)||!WorldContext.island(context)) {activeMenu=null;activeChest="";stableTicks=0;return;}
         if(activeMenu!=screen.getMenu()){
             activeMenu=screen.getMenu();activeChest=System.currentTimeMillis()-clickAt<4000?pendingChest:"";pendingChest="";stableTicks=0;
         }
@@ -77,7 +77,7 @@ public final class Ownership {
         Map<String,Long> counts=new HashMap<>();for(var stack:stacks){String id=resolvedId(stack,catalog);if(!id.isEmpty())counts.merge(id,(long)stack.getCount(),Long::sum);}return counts;
     }
     public void scanPets(Minecraft mc){
-        if(!(mc.screen instanceof AbstractContainerScreen<?> screen)||mc.player==null)return;
+        if(!(mc.gui.screen() instanceof AbstractContainerScreen<?> screen)||mc.player==null)return;
         String title=screen.getTitle().getString().replaceAll("§.","");
         if(!title.matches("Pets(?: \\(\\d+/\\d+\\))?"))return;
         petsVisited=true;Map<String,String> pets=new HashMap<>();

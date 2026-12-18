@@ -22,49 +22,49 @@ public final class UiSmoke {
    if(mc.player!=null)return;
    ticks++;
    try{
-    if(stage==0&&ticks>100&&mc.screen!=null&&mc.getOverlay()==null){
+    if(stage==0&&ticks>100&&mc.gui.screen()!=null&&mc.gui.overlay()==null){
      BuiltInRegistries.DATA_COMPONENT_INITIALIZERS.build(VanillaRegistries.createLookup()).forEach(p->p.apply());
      app.ensureAccount();
      verifyStacks(app);
      app.book=new Book();app.book.animations=false;
      for(String id:new String[]{"MITHRIL_PLATE","ENCHANTED_DIAMOND_BLOCK","PERFECT_JADE_GEM","ENCHANTED_MITHRIL"})if(app.catalog.items.containsKey(id))app.book.goals.add(new Book.Goal(id));
-     mc.setScreen(new RecipeBookScreen(app,true,"","MITHRIL_PLATE"));stage=1;ticks=0;
+     mc.gui.setScreen(new RecipeBookScreen(app,true,"","MITHRIL_PLATE"));stage=1;ticks=0;
     }else if(stage==1&&ticks>40&&!pending){capture(app,"all-recipes.png");stage=2;ticks=0;}
     else if(stage==2&&ticks>20&&!pending){
-     RecipeBookScreen screen=(RecipeBookScreen)mc.screen;
+     RecipeBookScreen screen=(RecipeBookScreen)mc.gui.screen();
      EditBox field=(EditBox)screen.children().stream().filter(c->c instanceof EditBox).findFirst().orElseThrow();
      screen.mouseClicked(new MouseButtonEvent(field.getX()+3,field.getY()+3,new MouseButtonInfo(0,0)),false);
      for(char c:"mithril".toCharArray())screen.charTyped(new CharacterEvent(c));
      if(!field.getValue().equals("mithril"))throw new IllegalStateException("Search input did not receive text: "+field.getValue());
      stage=3;ticks=0;
     }else if(stage==3&&ticks>20&&!pending){
-     EditBox field=(EditBox)mc.screen.children().stream().filter(c->c instanceof EditBox).findFirst().orElseThrow();
+     EditBox field=(EditBox)mc.gui.screen().children().stream().filter(c->c instanceof EditBox).findFirst().orElseThrow();
      if(!field.getValue().equals("mithril")||!field.isFocused())throw new IllegalStateException("Search focus/text lost on refresh");
      capture(app,"search-focused.png");stage=4;ticks=0;
-    }else if(stage==4&&ticks>20&&!pending){mc.setScreen(new RecipeBookScreen(app,false,"",""));stage=5;ticks=0;}
+    }else if(stage==4&&ticks>20&&!pending){mc.gui.setScreen(new RecipeBookScreen(app,false,"",""));stage=5;ticks=0;}
     else if(stage==5&&ticks>30&&!pending){capture(app,"recipe-book.png");
-     mc.setScreen(new RecipeBookScreen(app,false,"","MITHRIL_PLATE"));
+     mc.gui.setScreen(new RecipeBookScreen(app,false,"","MITHRIL_PLATE"));
      click(app,"Finish");if(!app.book.find("MITHRIL_PLATE").finished)throw new IllegalStateException("Finish failed");
      click(app,"Reset recipe");var reset=app.book.find("MITHRIL_PLATE");if(reset.finished||!reset.visible||reset.crafted!=0)throw new IllegalStateException("Recipe reset failed");
      stage=6;ticks=0;}
-    else if(stage==6&&ticks>20&&!pending){mc.setScreen(new ToolsScreen(app,"Craft Diary"));stage=7;ticks=0;}
+    else if(stage==6&&ticks>20&&!pending){mc.gui.setScreen(new ToolsScreen(app,"Craft Diary"));stage=7;ticks=0;}
     else if(stage==7&&ticks>20&&!pending){
-     var field=journal(app);mc.screen.mouseClicked(new MouseButtonEvent(field.getX()+4,field.getY()+4,new MouseButtonInfo(0,0)),false);
-     for(char c:"forge 2 Refined Mithril 4h".toCharArray())mc.screen.charTyped(new CharacterEvent(c));
+     var field=journal(app);mc.gui.screen().mouseClicked(new MouseButtonEvent(field.getX()+4,field.getY()+4,new MouseButtonInfo(0,0)),false);
+     for(char c:"forge 2 Refined Mithril 4h".toCharArray())mc.gui.screen().charTyped(new CharacterEvent(c));
      if(!app.book.diaryDraft.equals("forge 2 Refined Mithril 4h"))throw new IllegalStateException("Diary click/typing failed");
      click(app,"Save entry");if(app.book.diary.size()!=1||!app.book.diaryDraft.isEmpty())throw new IllegalStateException("Diary save failed");stage=8;ticks=0;
     }else if(stage==8&&ticks>20&&!pending){
      capture(app,"diary.png");click(app,"Edit");journal(app).setValue("forge 2 Refined Mithril 4h - checked the job");click(app,"Save changes");
      if(app.book.diary.size()!=1||!app.book.diary.getFirst().text.endsWith("checked the job"))throw new IllegalStateException("Diary edit duplicated or lost entry");
      click(app,"[ ]");if(!app.book.diary.getFirst().done)throw new IllegalStateException("Diary checkbox failed");
-     click(app,"New entry");journal(app).setValue("Unfinished diary draft");mc.setScreen(new RecipeBookScreen(app,false,"",""));mc.setScreen(new ToolsScreen(app,"Craft Diary"));
+     click(app,"New entry");journal(app).setValue("Unfinished diary draft");mc.gui.setScreen(new RecipeBookScreen(app,false,"",""));mc.gui.setScreen(new ToolsScreen(app,"Craft Diary"));
      if(!journal(app).getValue().equals("Unfinished diary draft"))throw new IllegalStateException("Diary draft lost on navigation");stage=9;ticks=0;
     }else if(stage==9&&ticks>20&&!pending){
      click(app,"Delete");if(!app.book.diary.isEmpty())throw new IllegalStateException("Diary delete failed");
      app.book=new Book();var forgeGoal=new Book.Goal("TITANIUM_DRILL_3");forgeGoal.materialDisplay="Enchanted";forgeGoal.hudPage=1;forgeGoal.hud=new HudLayout();forgeGoal.hud.x=.5;forgeGoal.hud.y=.5;app.book.goals.add(forgeGoal);
      var running=new CraftDiary.Entry();running.id="REFINED_MITHRIL";running.count=5;
      var snapshot=LiveProgress.refresh(app.catalog,app.book,Map.of("TITANIUM_DRILL_2",1L,"ENCHANTED_MITHRIL",160L),List.of(running));app.hudProgress.clear();app.hudProgress.putAll(snapshot.rows());app.progressTrees.clear();app.progressTrees.putAll(snapshot.trees());
-     mc.setScreen(new net.minecraft.client.gui.screens.Screen(Component.literal("Forge regression")){
+     mc.gui.setScreen(new net.minecraft.client.gui.screens.Screen(Component.literal("Forge regression")){
       @Override public void extractRenderState(net.minecraft.client.gui.GuiGraphicsExtractor g,int mx,int my,float dt){g.fill(0,0,g.guiWidth(),g.guiHeight(),0xff20252c);HudPanels.render(app,g,-1,-1,0);}
      });stage=10;ticks=0;
     }else if(stage==10&&ticks>30&&!pending){capture(app,"forge-hud.png");stage=11;ticks=0;
@@ -75,8 +75,8 @@ public final class UiSmoke {
    }catch(Throwable e){failure=e.toString();try{Files.createDirectories(Path.of("ui-smoke"));Files.writeString(Path.of("ui-smoke/FAIL.txt"),failure);}catch(Exception ignored){}e.printStackTrace();mc.stop();stage=12;}
   });
  }
- private static MultiLineEditBox journal(RecipeHunter app){return (MultiLineEditBox)app.mc.screen.children().stream().filter(c->c instanceof MultiLineEditBox).findFirst().orElseThrow();}
- private static void click(RecipeHunter app,String label){var b=(Button)app.mc.screen.children().stream().filter(c->c instanceof Button candidate&&candidate.getMessage().getString().equals(label)).findFirst().orElseThrow();app.mc.screen.mouseClicked(new MouseButtonEvent(b.getX()+b.getWidth()/2.0,b.getY()+b.getHeight()/2.0,new MouseButtonInfo(0,0)),false);}
+ private static MultiLineEditBox journal(RecipeHunter app){return (MultiLineEditBox)app.mc.gui.screen().children().stream().filter(c->c instanceof MultiLineEditBox).findFirst().orElseThrow();}
+ private static void click(RecipeHunter app,String label){var b=(Button)app.mc.gui.screen().children().stream().filter(c->c instanceof Button candidate&&candidate.getMessage().getString().equals(label)).findFirst().orElseThrow();app.mc.gui.screen().mouseClicked(new MouseButtonEvent(b.getX()+b.getWidth()/2.0,b.getY()+b.getHeight()/2.0,new MouseButtonInfo(0,0)),false);}
  private static void verifyStacks(RecipeHunter app){
   var iron=new ItemStack(Items.IRON_INGOT,16);var mithril=new ItemStack(Items.PRISMARINE_CRYSTALS,160);mithril.set(DataComponents.CUSTOM_NAME,Component.literal("Mithril"));
   var modern=new ItemStack(Items.IRON_INGOT,8);var tag=new CompoundTag();tag.putString("id","IRON_INGOT");modern.set(DataComponents.CUSTOM_DATA,CustomData.of(tag));
@@ -94,5 +94,5 @@ public final class UiSmoke {
   double after=LiveProgress.refresh(app.catalog,fixture,counted,List.of()).trees().get(goal.id).equivalent;
   if(before!=0||after!=1)throw new IllegalStateException("Real ItemStack pickup did not update live progress");
  }
- private static void capture(RecipeHunter app,String name){pending=true;Screenshot.takeScreenshot(app.mc.getMainRenderTarget(),image->{try(image){Files.createDirectories(Path.of("ui-smoke"));image.writeToFile(Path.of("ui-smoke",name));}catch(Exception ex){failure=ex.toString();}finally{pending=false;}});}
+ private static void capture(RecipeHunter app,String name){pending=true;Screenshot.takeScreenshot(app.mc.gameRenderer.mainRenderTarget(),image->{try(image){Files.createDirectories(Path.of("ui-smoke"));image.writeToFile(Path.of("ui-smoke",name));}catch(Exception ex){failure=ex.toString();}finally{pending=false;}});}
 }

@@ -27,7 +27,7 @@ public final class MenuTracker {
   observeSack(id,0,System.currentTimeMillis());return true;
  }
  public void tick(RecipeHunter app){
-  if(!(app.mc.screen instanceof AbstractContainerScreen<?> screen)){menu=null;ticks=0;return;}
+  if(!(app.mc.gui.screen() instanceof AbstractContainerScreen<?> screen)){menu=null;ticks=0;return;}
   if(menu!=screen.getMenu()){menu=screen.getMenu();ticks=0;}if(++ticks<5||ticks%5!=0)return;
   String title=screen.getTitle().getString().replaceAll("§.","").trim();
   boolean ec=!enderPage(title).isEmpty(),sack=title.matches("(?i)(?:Small |Medium |Large )?(?:Enchanted )?[A-Za-z ]+ Sack"),fg=title.equalsIgnoreCase("The Forge");

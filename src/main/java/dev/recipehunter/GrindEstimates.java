@@ -16,7 +16,7 @@ public final class GrindEstimates {
  public void start(){previous=Map.of();gained.clear();liveRates.clear();since=System.currentTimeMillis();last=0;recording=true;}
  public void tick(RecipeHunter app){
   long now=System.currentTimeMillis();if(now-last<1000)return;last=now;
-  if(app.mc.screen instanceof AbstractContainerScreen<?> screen){
+  if(app.mc.gui.screen() instanceof AbstractContainerScreen<?> screen){
    String title=Catalog.normal(screen.getTitle().getString());
    if(title.equals("your skyblock profile")||title.equals("stats")||title.equals("your stats")||title.equals("mining stats"))
     for(var slot:screen.getMenu().slots){if(slot.container==app.mc.player.getInventory())continue;var lore=slot.getItem().get(DataComponents.LORE);if(lore==null)continue;
@@ -25,7 +25,7 @@ public final class GrindEstimates {
   }
   if(!recording)return;
   // Any menu or location transition invalidates the sample: chest transfers/crafts are not grinding.
-  if(app.mc.screen!=null||!context.equals(app.context)){previous=Map.of();context=app.context;since=now;gained.clear();return;}
+  if(app.mc.gui.screen()!=null||!context.equals(app.context)){previous=Map.of();context=app.context;since=now;gained.clear();return;}
   Map<String,Long> current=app.ownership.inventory(app.mc,app.catalog);
   if(!previous.isEmpty())for(var e:current.entrySet()){long delta=e.getValue()-previous.getOrDefault(e.getKey(),0L);if(delta>0)gained.merge(e.getKey(),delta,Long::sum);}
   previous=current;if(now-since<30000)return;
