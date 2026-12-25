@@ -169,6 +169,24 @@ public final Celebration celebration=new Celebration();
         if(unsavedStats==0||!writable||bookPath==null)return;
         try{book.write(bookPath);unsavedStats=0;}catch(IOException e){System.err.println("[Recipe Hunter] Could not save grind stats: "+e.getMessage());}
     }
+    /** Tracks {@code id} first on this goal's HUD until it is finished or another material is picked. */
+    public void focus(Book.Goal goal,String id){
+        goal.focus=id;persist();UiSounds.page(this);
+        say("Now tracking "+catalog.item(id).name+" for "+catalog.item(goal.id).name+".");
+    }
+    public void focusNext(Book.Goal goal){
+        List<String> open=HudView.open(hudProgress.getOrDefault(goal.id,List.of()));HudView view=hudViews.get(goal.id);
+        if(open.size()<2){say(open.isEmpty()?"Nothing left to collect for "+catalog.item(goal.id).name+".":"Only one material is left to collect.");return;}
+        focus(goal,HudView.next(open,view==null||view.focus()==null?"":view.focus().id()));
+    }
+    /** "/rh focus" cycles; "/rh focus gold" picks the open material whose name contains the text. */
+    private void focusCommand(String text){
+        Book.Goal goal=book.active();if(goal==null){say("Save a recipe and show it on the HUD first.");return;}
+        if(text.isEmpty()){focusNext(goal);return;}
+        String wanted=text.toLowerCase(Locale.ROOT);
+        for(String id:HudView.open(hudProgress.getOrDefault(goal.id,List.of())))if(catalog.item(id).name.toLowerCase(Locale.ROOT).contains(wanted)){focus(goal,id);return;}
+        say("No open material of "+catalog.item(goal.id).name+" matches '"+text+"'. Use /rh focus to cycle.");
+    }
     private void achievements(){
         say("Achievements "+book.achievements.size()+"/"+Achievements.ALL.size()+" | items: "+String.format(Locale.US,"%,d",book.stats.items)+" | best streak: x"+book.stats.bestStreak+" | active: "+book.stats.activeSeconds/60+" min");
         for(Achievements.Badge badge:Achievements.ALL){boolean owned=book.achievements.contains(badge.id());say((owned?"[x] ":"[ ] ")+badge.name()+" - "+badge.description()+(owned?"":String.format(Locale.US," (%.0f%%)",Math.floor(100*badge.progress().applyAsDouble(book.stats)))));}
@@ -202,10 +220,11 @@ public final Celebration celebration=new Celebration();
         ensureAccount();if(catalog==null){say(error);return;}String q=query.trim();
         if(q.startsWith("open ")){String id=q.substring(5).trim();if(catalog.items.containsKey(id))select(id,false);else say("Unknown SkyBlock recipe.");return;}
         if(q.toLowerCase(Locale.ROOT).startsWith("status ")){String id=catalog.resolve(q.substring(7));if(id.isEmpty()){say("Unknown or ambiguous SkyBlock item. Use its exact ID.");return;}say(id);for(String line:ledger.diagnostics(id))say(line);say("Observed physical total: "+physicalStock().getOrDefault(id,0L)+". Unseen storage is Unknown. Recipe coverage is not ownership.");say("Forge reserved: "+CraftDiary.pending(menus.forge).getOrDefault(id,0L)+" | session-acquired total: Unknown (transfers are not acquisitions)");return;}
+        if(q.toLowerCase(Locale.ROOT).equals("focus")||q.toLowerCase(Locale.ROOT).startsWith("focus ")){focusCommand(q.substring(5).trim());return;}
         switch(q.toLowerCase(Locale.ROOT)){
             case ""->openHome();
             case "book"->openBook();
-            case "help"->{for(String line:List.of("/rh - all recipes","/rh book - saved recipes","/rh <name> - search recipes","/rh current - active recipe (click to open)","/rh diary - Craft Diary","/rh calc - calculator","/rh gui - move/resize HUD","/rh achievements - grind achievements and stats","/rh effects | /rh miningsound | /rh locations - toggle grind extras","/rh settings - appearance settings","/rh save - save last selected recipe","/rh hide | /rh show - toggle last goal","/rh bigger | /rh smaller - book size","/rh sackstatus - Sack diagnostics","/rh resync - discard stale storage observations","/rh status <ITEM_ID> - observed item sources"))say(line);}
+            case "help"->{for(String line:List.of("/rh - all recipes","/rh book - saved recipes","/rh <name> - search recipes","/rh current - active recipe (click to open)","/rh diary - Craft Diary","/rh calc - calculator","/rh gui - move/resize HUD","/rh focus [name] - choose which material the HUD tracks (no name: next one)","/rh achievements - grind achievements and stats","/rh effects | /rh miningsound | /rh locations - toggle grind extras","/rh settings - appearance settings","/rh save - save last selected recipe","/rh hide | /rh show - toggle last goal","/rh bigger | /rh smaller - book size","/rh sackstatus - Sack diagnostics","/rh resync - discard stale storage observations","/rh status <ITEM_ID> - observed item sources"))say(line);}
             case "current"->{Book.Goal active=book.active();if(active==null){say("No active recipe. Save and show a goal first.");return;}mc.player.sendSystemMessage(Component.literal("[Recipe Hunter] "+catalog.item(active.id).name+" x"+active.count+"  ").append(Component.literal("[Open recipe]").withStyle(style->style.withColor(0x88cc55).withUnderlined(true).withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/rh open "+active.id)))));}
 
             case "achievements"->achievements();

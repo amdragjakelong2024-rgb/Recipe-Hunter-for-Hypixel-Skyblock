@@ -62,6 +62,12 @@ public final class HudPanels {
   }
   return goal.hud;
  }
+ /** The listed material under panel-local {@code y}, or "" : lets a click on a line pick what to track. */
+ public static String lineAt(HudView view,double y){
+  if(view==null||view.others().isEmpty())return "";
+  int top=24+(view.focus()==null?30:70)+5;int index=(int)Math.floor((y-top)/11);
+  return y>=top&&index<view.others().size()?view.others().get(index).id():"";
+ }
  static int height(HudView view){
   if(view==null)return 44;
   int h=24+(view.focus()==null?30:70);

@@ -21,6 +21,7 @@
 - Forge wording: `In Forge: 2x Refined Diamond` instead of `Need 0 | 2 in Forge`; a material that is only waiting on the Forge is no longer shown as "now grinding".
 - Each milestone, completion, streak mark and achievement is announced once.
 - Location hints send vanilla ores to the Royal Mines, where Pure Ore gives five per block.
+- Choose what the HUD tracks: in the inventory, click a listed material or right-click the panel for the next one; `/rh focus [name]` does the same from chat. Without a choice the HUD prefers the material collected most recently, then one that can be mined or compacted, so an uncraftable item such as Plasma is no longer the default.
 
 ## 0.4.1
 

@@ -141,6 +141,29 @@ final class FunTest {
   List<MaterialProgress.Row> many=new ArrayList<>();for(int i=0;i<12;i++)many.add(row("ITEM_"+i,0,10));
   HudView crowded=HudView.build(c,new Book.Goal("X"),many,new GrindSession(),"",h,true);
   same(crowded.others().size(),HudView.MAX_OTHERS,"long lists are capped");same(crowded.hidden(),12-1-HudView.MAX_OTHERS,"the rest is counted");same(crowded.moreText(),"+6 more in /rh","hidden wording");
+  // Choosing what to track. The owner's case: Plasma cannot be mined, Enchanted Gold Block can.
+  Book.Goal pick=new Book.Goal("TITANIUM_DRILL_3");List<MaterialProgress.Row> left=List.of(row("PLASMA",0,20),row("ENCHANTED_GOLD_BLOCK",0,20),row("REFINED_DIAMOND",27,30));
+  same(HudView.build(c,pick,left,new GrindSession(),"",h,true).focus().id(),"ENCHANTED_GOLD_BLOCK","something that can be mined is tracked before something that cannot");
+  same(HudView.build(c,pick,List.of(row("PLASMA",0,20)),new GrindSession(),"",h,true).focus().id(),"PLASMA","an uncraftable material is still tracked when it is all that is left");
+  pick.focus="REFINED_DIAMOND";
+  same(HudView.build(c,pick,left,new GrindSession(),"",h,true).focus().id(),"REFINED_DIAMOND","the player's pick wins");
+  GrindSession gains=new GrindSession();gains.update(pick.id,left,h);gains.update(pick.id,List.of(row("PLASMA",0,20),row("ENCHANTED_GOLD_BLOCK",1,20),row("REFINED_DIAMOND",27,30)),h+1000);
+  same(HudView.build(c,pick,left,gains,"",h+1000,true).focus().id(),"REFINED_DIAMOND","and holds even while another material is being collected");
+  same(HudView.build(c,pick,List.of(row("PLASMA",0,20),row("ENCHANTED_GOLD_BLOCK",1,20),row("REFINED_DIAMOND",30,30)),gains,"",h+1000,true).focus().id(),"ENCHANTED_GOLD_BLOCK","until the picked material is finished");
+  pick.focus="NOT_IN_THIS_RECIPE";
+  same(HudView.build(c,pick,left,new GrindSession(),"",h,true).focus().id(),"ENCHANTED_GOLD_BLOCK","a stale pick is ignored");
+  pick.focus=null;
+  same(HudView.build(c,pick,left,new GrindSession(),"",h,true).focus().id(),"ENCHANTED_GOLD_BLOCK","a goal saved before picks existed still works");
+  List<String> cycle=HudView.open(left);
+  same(cycle,List.of("PLASMA","ENCHANTED_GOLD_BLOCK","REFINED_DIAMOND"),"open materials in HUD order");
+  same(HudView.next(cycle,"ENCHANTED_GOLD_BLOCK"),"REFINED_DIAMOND","next material");same(HudView.next(cycle,"REFINED_DIAMOND"),"PLASMA","wraps around");
+  same(HudView.next(cycle,""),"PLASMA","starts at the first");same(HudView.next(List.of(),"X"),"","nothing to cycle");
+  same(HudView.open(List.of(row("A",5,5),new MaterialProgress.Row("B",18,20,0,2,false,18,"",2,2),row("C",0,5))),List.of("C"),"finished and Forge-waiting materials cannot be picked");
+  HudView clickable=HudView.build(c,new Book.Goal("TITANIUM_DRILL_3"),left,new GrindSession(),"",h,true);
+  same(HudPanels.lineAt(clickable,24+70+5+1),"PLASMA","a click on the first listed line picks it");
+  same(HudPanels.lineAt(clickable,24+70+5+12),"REFINED_DIAMOND","second line");
+  same(HudPanels.lineAt(clickable,24+70+5+30),"","below the list picks nothing");same(HudPanels.lineAt(clickable,40),"","the focused block is not a list line");same(HudPanels.lineAt(null,100),"","no view, no pick");
+
   // A storage menu teaches the mod a bigger number: that is knowledge, not a gain.
   GrindSession quiet=new GrindSession();quiet.update("G",List.of(row("A",0,100)),1000);
   PlannerTest.check(quiet.update("G",List.of(row("A",60,100)),2000,true).isEmpty(),"opening a Sack never fires milestones");

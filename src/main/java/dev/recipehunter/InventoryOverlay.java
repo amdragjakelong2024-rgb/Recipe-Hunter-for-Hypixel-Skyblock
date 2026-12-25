@@ -15,8 +15,9 @@ public final class InventoryOverlay {
    var goal=hit(app,e.x(),e.y(),w,h);if(goal==null)return true;var l=goal.hud;
    if(!l.contains(e.x(),e.y(),w,h))return true;
    if(e.button()==0&&HudPanels.pageClick(app,goal,e.x(),e.y(),w,h))return false;
-   if(e.button()==1){goal.hudPage=BookViewport.page(goal.hudPage,1,HudPanels.pages(app,goal));app.persist();return false;}
-   if(e.button()==0){if(e.y()<l.top(w,h)+17*l.scale(w,h)){drag[0]=goal;offset[0]=e.x()-l.left(w,h);offset[1]=e.y()-l.top(w,h);}else app.select(goal.id,false);return false;}return true;
+   // Right-click a panel: track the next material. Left-click a listed material: track that one.
+   if(e.button()==1){app.focusNext(goal);return false;}
+   if(e.button()==0){if(e.y()<l.top(w,h)+17*l.scale(w,h)){drag[0]=goal;offset[0]=e.x()-l.left(w,h);offset[1]=e.y()-l.top(w,h);}else{String line=HudPanels.lineAt(app.hudViews.get(goal.id),(e.y()-l.top(w,h))/l.scale(w,h));if(line.isEmpty())app.select(goal.id,false);else app.focus(goal,line);}return false;}return true;
   });
   ScreenMouseEvents.allowMouseDrag(screen).register((s,e,dx,dy)->{if(drag[0]==null)return true;drag[0].hud.move(e.x()-offset[0],e.y()-offset[1],w,h);return false;});
   ScreenMouseEvents.allowMouseRelease(screen).register((s,e)->{if(drag[0]==null)return true;drag[0]=null;app.persist();return false;});

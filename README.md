@@ -46,6 +46,8 @@ Pace is measured from the last five minutes of observed gains and is an estimate
 
 In the inventory, drag a panel's title to move it and scroll over it to resize; `/rh gui` does the same without the inventory.
 
+The focused material is the one you picked, else the one collected most recently, else the first that can be mined or compacted. To pick: open the inventory and **click a listed material**, or **right-click the panel** for the next one; `/rh focus` cycles and `/rh focus gold` picks by name. A pick lasts until that material is finished.
+
 ### Grind extras
 
 All of these only react to numbers the mod already tracks. They can be turned off in `/rh settings` or with the commands below.

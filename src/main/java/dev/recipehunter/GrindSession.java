@@ -81,15 +81,19 @@ public final class GrindSession {
 
  /** The material the player is collecting right now; "" when every row is done. */
  public String focus(String goal,List<MaterialProgress.Row> rows,long now){
+  String recent=recent(goal,rows,now);if(!recent.isEmpty())return recent;
+  for(MaterialProgress.Row row:rows)if(!row.done())return row.id();
+  return "";
+ }
+ /** The open material that gained most recently, or "" when nothing was collected lately. */
+ public String recent(String goal,List<MaterialProgress.Row> rows,long now){
   String best="";long latest=0;
   for(MaterialProgress.Row row:rows){
    if(row.done())continue;
    Track track=tracks.get(key(goal,row.id()));
    if(track!=null&&track.lastGainAt>latest&&now-track.lastGainAt<=FOCUS_MS){latest=track.lastGainAt;best=row.id();}
   }
-  if(!best.isEmpty())return best;
-  for(MaterialProgress.Row row:rows)if(!row.done())return row.id();
-  return "";
+  return best;
  }
  /** Units per hour over the recent window; 0 when there is not enough evidence yet. */
  public double ratePerHour(String goal,String item,long now){

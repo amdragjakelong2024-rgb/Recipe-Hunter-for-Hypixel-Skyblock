@@ -8,6 +8,8 @@ public final class Book {
     public static final class Goal {
         public String id; public boolean visible=true; public long count=1;
         public int hudPage=0; public String materialDisplay="Auto",gemDisplay="Auto";
+        /** Material the player chose to track first on the HUD; "" lets the mod decide. */
+        public String focus="";
         public Set<String> checked=new HashSet<>();
         public boolean fineGems=false;
         public boolean compact=true,freshCraft=false,finished=false; public long crafted=0,targetBaseline=-1; public Set<String> expanded=new HashSet<>();

@@ -22,7 +22,7 @@ public record HudView(String goalId,String title,double overall,Focus focus,List
   // Only materials that still need collecting can be "now grinding"; a row waiting on the Forge cannot.
   List<MaterialProgress.Row> open=new ArrayList<>();
   for(MaterialProgress.Row row:rows)if(!row.done()&&!row.waiting())open.add(row);
-  String focusId=session.focus(goal.id,open,now);
+  String focusId=focus(catalog,goal,open,session,now);
   Focus focus=null;List<Line> others=new ArrayList<>();int done=0,hidden=0,waiting=0;
   for(MaterialProgress.Row row:rows){
    if(row.done()){done++;continue;}
@@ -46,6 +46,30 @@ public record HudView(String goalId,String title,double overall,Focus focus,List
   String idleText=focus!=null?"":waiting>0?"Collect your items when they finish":"Craft it, then press Finish in /rh";
   return new HudView(goal.id,catalog.item(goal.id).name+(goal.count>1?" x"+goal.count:""),MaterialProgress.overall(rows),focus,List.copyOf(others),done,hidden,place,here,
    done>0?done+" done":"",hidden>0?"+"+hidden+" more in /rh":"",place.isEmpty()?"":(here?"\u00bb Here: ":"\u00bb Go to: ")+place,idleTitle,idleText);
+ }
+ /**
+  * Which open material gets the big counter: the one the player picked, else the one collected most
+  * recently, else the first one that can actually be mined or compacted. Something like Plasma, which
+  * has no recipe and no place to mine it, is only the default when nothing else is left.
+  */
+ static String focus(Catalog catalog,Book.Goal goal,List<MaterialProgress.Row> open,GrindSession session,long now){
+  if(open.isEmpty())return "";
+  if(goal.focus!=null&&!goal.focus.isEmpty())for(MaterialProgress.Row row:open)if(row.id().equals(goal.focus))return row.id();
+  String recent=session.recent(goal.id,open,now);if(!recent.isEmpty())return recent;
+  for(MaterialProgress.Row row:open)if(grindable(catalog,goal,row.id()))return row.id();
+  return open.getFirst().id();
+ }
+ static boolean grindable(Catalog catalog,Book.Goal goal,String id){
+  return !GrindUnits.ladder(catalog,id,goal.choices).isEmpty()||Locations.forItem(catalog,id,goal.choices)!=null;
+ }
+ /** Open materials in HUD order, for cycling the focus. */
+ public static List<String> open(List<MaterialProgress.Row> rows){
+  List<String> out=new ArrayList<>();for(MaterialProgress.Row row:rows)if(!row.done()&&!row.waiting())out.add(row.id());return out;
+ }
+ /** The material after {@code current} in {@code open}, wrapping around; "" when there is none. */
+ public static String next(List<String> open,String current){
+  if(open.isEmpty())return "";
+  int at=open.indexOf(current);return open.get((at+1)%open.size());
  }
  public boolean complete(){return focus==null;}
 }
